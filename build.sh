@@ -21,14 +21,23 @@ DEFS="${DEFS} -DPROJECT_VERSION=\"${PROJECT_VERSION}\""
 DEFS="${DEFS} -DPROJECT_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}"
 DEFS="${DEFS} -DPROJECT_VERSION_MINOR=${PROJECT_VERSION_MINOR}"
 
-if ! command -v pkg-config > /dev/null 2>&1; then
+isInstalled()
+{
+    if command -v $1 > /dev/null 2>&1; then
+        return 0
+    else
+        return 1
+    fi
+}
+
+if ! isInstalled pkg-config; then
     echo "pkg-config is required to build this program"
     exit 1
 fi
 
-if command -v clang > /dev/null 2>&1; then
+if isInstalled clang; then
     CC="clang"
-elif command -v gcc > /dev/null 2>&1; then
+elif isInstalled gcc; then
     CC="gcc"
 else
     echo "no C compiler found (gcc/clang)"
@@ -46,6 +55,7 @@ USER_KEYBINDS=1
 LOGS=0
 DEBUG_SYMBOLS=0
 BEAR=0
+STRIP=0
 
 SSE4_2=0
 AVX2=0
@@ -75,10 +85,11 @@ for arg in "$@"; do
     elif [ "$arg" = "logs2" ]; then LOGS=2
     elif [ "$arg" = "logs3" ]; then LOGS=3
     elif [ "$arg" = "logs4" ]; then LOGS=4
+    elif [ "$arg" = "strip" ]; then STRIP=1
     fi
 done
 
-if command -v bear > /dev/null 2>&1; then
+if isInstalled bear; then
     BEAR=1
 fi
 
@@ -148,7 +159,7 @@ applyPkgConfigFlags()
             echo "headers for library $1 have to be installed"
             exit 1
         else
-            echo "headers for library $1 not found, skipping..."
+            echo "headers for library $1 not found, skipping"
             return 1
         fi
     fi
@@ -168,7 +179,7 @@ applyPkgConfigFlagsAndDontLink()
             echo "headers for library $1 have to be installed"
             exit 1
         else
-            echo "headers for library $1 not found, skipping..."
+            echo "headers for library $1 not found, skipping"
             return 1
         fi
     fi
@@ -247,6 +258,20 @@ compile()
 
     set -x
     "$@" $CFLAGS $OPTS $DEFS -I src/kmp3-c/klib/ThirdParty/ -I src/kmp3-c src/kmp3-c/main.c $LDFLAGS -o "$PROJECT_NAME"
+    set +x
+    if [ "$STRIP" -eq 1 ]; then
+        if isInstalled llvm-strip;then
+            set -x
+            llvm-strip "$PROJECT_NAME"
+            set +x
+        elif isInstalled strip; then
+            set -x
+            strip "$PROJECT_NAME"
+            set +x
+        else
+            echo "no strip or llvm-strip found, leaving the binary bloated"
+        fi
+    fi
     set +x
 }
 
