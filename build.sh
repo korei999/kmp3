@@ -7,9 +7,6 @@ PROJECT_VERSION="2.0"
 PROJECT_VERSION_MAJOR=2
 PROJECT_VERSION_MINOR=0
 
-# Clang compiles unity builds faster.
-CC="clang"
-
 CFLAGS=" -std=c11"
 CFLAGS="${CFLAGS} -fno-strict-aliasing -fms-extensions"
 CFLAGS="${CFLAGS} -Wall -Wpedantic"
@@ -35,13 +32,15 @@ if ! isInstalled pkg-config; then
     exit 1
 fi
 
-if isInstalled clang; then
-    CC="clang"
-elif isInstalled gcc; then
-    CC="gcc"
-else
-    echo "no C compiler found (gcc/clang)"
-    exit 1
+if ! [ "${CC+x}" ]; then
+    if isInstalled clang; then
+        CC="clang"
+    elif isInstalled gcc; then
+        CC="gcc"
+    else
+        echo "no C compiler found (gcc/clang)"
+        exit 1
+    fi
 fi
 
 MODE="release"
@@ -49,6 +48,7 @@ MODE="release"
 ALSA=1
 PIPEWIRE=1
 SNDIO=1
+COREAUDIO=1
 CHAFA=1
 MPRIS=1
 USER_KEYBINDS=1
@@ -71,6 +71,8 @@ for arg in "$@"; do
     elif [ "$arg" = "pipewire" ]; then PIPEWIRE=1
     elif [ "$arg" = "no-pipewire" ]; then PIPEWIRE=0
     elif [ "$arg" = "sndio" ]; then SNDIO=1
+    elif [ "$arg" = "coreaudio" ]; then COREAUDIO=1
+    elif [ "$arg" = "no-coreaudio" ]; then COREAUDIO=0
     elif [ "$arg" = "no-sndio" ]; then SNDIO=0
     elif [ "$arg" = "chafa" ]; then CHAFA=1
     elif [ "$arg" = "no-chafa" ]; then CHAFA=0
@@ -88,6 +90,11 @@ for arg in "$@"; do
     elif [ "$arg" = "strip" ]; then STRIP=1
     fi
 done
+
+if [ "$COREAUDIO" -eq 1 ] && [ "$(uname -s)" = "Darwin" ]; then
+    DEFS="${DEFS} -DOPT_COREAUDIO"
+    CFLAGS="${CFLAGS} -framework CoreAudio -framework AudioToolbox -framework CoreServices"
+fi
 
 if isInstalled bear; then
     BEAR=1

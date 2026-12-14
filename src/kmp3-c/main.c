@@ -329,7 +329,7 @@ main_startup(int argc, char** argv)
             for (k_WordIt word = k_WordItCreate(svArgs, K_SV(" \n\0")); !k_WordItDone(&word); k_WordItNext(&word))
             {
                 const k_StringView sv = k_WordItToSv(&word);
-                K_ASSERT(sv.pData[sv.size] == '\n' || sv.pData[sv.size] == ' ', ""); /* Avoiding range checks. */
+                K_ASSERT(sv.pData[sv.size] == '\n' || sv.pData[sv.size] == ' ', "");
                 sv.pData[sv.size] = '\0'; /* These must be null terminated. */
                 VecPCharPush(&vInput, &pArena->base, (const char**)&sv.pData);
             }
@@ -437,6 +437,10 @@ main(int argc, char** argv)
 
 #ifdef OPT_ALSA
     #include "platform/alsa/Mixer.c"
+#endif
+
+#ifdef OPT_COREAUDIO
+    #include "platform/coreaudio/Mixer.c"
 #endif
 
 #include "klib/Arena.c"
