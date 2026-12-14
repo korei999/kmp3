@@ -2,7 +2,7 @@
 
 #include "common.h"
 
-#if defined _WIN32
+#if defined K_WINDOWS_BUILD
 
     #define K_THREAD_WIN32
     #define K_THREAD_LOCAL __declspec( thread )
@@ -23,7 +23,7 @@
 
 typedef LONG k_atomic_IntType;
 
-#elif defined __unix__
+#elif defined K_UNIX_BUILD
 
 typedef int k_atomic_IntType;
 
@@ -296,7 +296,7 @@ k_atomic_U8CASRelaxed(k_atomic_U8* s, uint8_t* pExpected, uint8_t desired)
     }
 }
 
-#elif defined __unix__
+#elif defined K_UNIX_BUILD
 
 K_ALWAYS_INLINE static k_atomic_IntType
 k_atomic_IntLoadRelaxed(k_atomic_Int* s)

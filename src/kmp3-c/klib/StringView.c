@@ -67,7 +67,7 @@ k_StringViewSubStringAt(const k_StringView s, const k_StringView r)
     if (s.size < r.size || s.size == 0 || r.size == 0)
         return -1;
 
-#if defined __unix__
+#if defined K_UNIX_BUILD
 
     const void* ptr = memmem(s.pData, s.size, r.pData, r.size);
     if (ptr) return (const char*)ptr - s.pData;
@@ -92,7 +92,7 @@ k_StringViewHasSv(const k_StringView s, const k_StringView r)
     if (s.size < r.size || s.size == 0 || r.size == 0)
         return false;
 
-#if defined __unix__
+#if defined K_UNIX_BUILD
 
     return memmem(s.pData, s.size, r.pData, r.size) != NULL;
 

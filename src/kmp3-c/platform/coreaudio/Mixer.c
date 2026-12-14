@@ -4,6 +4,9 @@
 
 #include "klib/Ctx.h"
 
+static void platform_coreaudio_MixerPause(platform_coreaudio_Mixer* s, bool bPause);
+static void platform_coreaudio_MixerChangeSampleRate(platform_coreaudio_Mixer* s, uint64_t sampleRate, bool bSave);
+
 static void
 platform_coreaudio_MixerSetConfig(platform_coreaudio_Mixer* s, double sampleRate, int nChannels, bool bSaveNewConfig)
 {
@@ -45,12 +48,12 @@ platform_coreaudio_MixerWriteCallBack(
     AudioBufferList* pIOData
 )
 {
-    float *pDest = (float)pIOData->mBuffers[0].mData;
+    float *pDest = (float*)pIOData->mBuffers[0].mData;
     const float vol = s->bMuted ? 0.0f : powf(s->volume * (1.f/100.f), 3.0f);
-    const isize nSamplesRequested = inNumberFrames * s->nChannels;
+    const ssize_t nSamplesRequested = inNumberFrames * s->nChannels;
     audio_RingBufferPop(&s->ring, pDest, nSamplesRequested);
 
-    for (isize sampleI = 0; sampleI < nSamplesRequested; ++sampleI)
+    for (ssize_t sampleI = 0; sampleI < nSamplesRequested; ++sampleI)
         pDest[sampleI] *= vol;
 
     return noErr;
@@ -66,7 +69,7 @@ platform_coreaudio_MixerInit(platform_coreaudio_Mixer* s)
     desc.componentSubType = kAudioUnitSubType_DefaultOutput;
     desc.componentManufacturer = kAudioUnitManufacturer_Apple;
 
-    AudioComponent comp = AudioComponentFindNext(nullptr, &desc);
+    AudioComponent comp = AudioComponentFindNext(NULL, &desc);
     AudioComponentInstanceNew(comp, &s->unit);
 
     AudioStreamBasicDescription streamFormat = {0};
@@ -89,7 +92,7 @@ platform_coreaudio_MixerInit(platform_coreaudio_Mixer* s)
     );
 
     AURenderCallbackStruct callbackStruct = {0};
-    callbackStruct.inputProc = (void*)platform_coreaudio_MixerWriteCallBack;
+    callbackStruct.inputProc = (K_TYPEOF(callbackStruct.inputProc))platform_coreaudio_MixerWriteCallBack;
     callbackStruct.inputProcRefCon = s;
 
     AudioUnitSetProperty(
@@ -102,7 +105,7 @@ platform_coreaudio_MixerInit(platform_coreaudio_Mixer* s)
     );
 
     AudioUnitInitialize(s->unit);
-    k_atomic_U8StoreRelaxed(&s->atom_bPaused, true)
+    k_atomic_U8StoreRelaxed(&s->atom_bPaused, true);
 
     return true;
 }
@@ -122,14 +125,14 @@ platform_coreaudio_MixerPlay(platform_coreaudio_Mixer* s, k_StringView svPath)
 
     platform_coreaudio_MixerPause(s, true);
 
-    if (!playFinal(svPath)) return false;
+    if (!audio_IMixerPlayFinal(&s->base, svPath)) return false;
 
-    setConfig(app::decoder().getSampleRate(), app::decoder().getChannelsCount(), true);
+    platform_coreaudio_MixerSetConfig(s, ffmpeg_DecoderGetSampleRate(&app_g_decoder), ffmpeg_DecoderGetChannelsCount(&app_g_decoder), true);
 
-    if (!utils::floatEq(prevSpeed, 1.0))
+    if (!k_doubleEq(prevSpeed, 1.0))
         platform_coreaudio_MixerChangeSampleRate(s, (double)s->sampleRate * prevSpeed, false);
 
-    pause(false);
+    platform_coreaudio_MixerPause(s, false);
 
     return true;
 }
@@ -162,7 +165,7 @@ platform_coreaudio_MixerCreate(void)
 {
 #define CAST_FUNC(func, name) (K_TYPEOF(((audio_IMixer*)(NULL))->vtable.func))platform_coreaudio_Mixer##name
 
-    return (platform_sndio_Mixer){.vtable = {
+    return (platform_coreaudio_Mixer){.vtable = {
         .init = CAST_FUNC(init, Init),
         .deinit = CAST_FUNC(deinit, Deinit),
         .play = CAST_FUNC(play, Play),

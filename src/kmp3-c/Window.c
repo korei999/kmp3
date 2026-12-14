@@ -788,17 +788,34 @@ again:
 static WindowInput
 WindowReadStdin(Window* s, const int timeoutMs)
 {
-    char aBuff[128] = {0};
+#ifdef __APPLE__
+    fd_set readFds = {0};
+    FD_SET(STDIN_FILENO, &readFds);
+    FD_SET(s->aFdsWakeUp[0], &readFds);
 
+    struct timeval timeout = {
+        .tv_sec = timeoutMs / 1000,
+        .tv_usec = (timeoutMs % 1000) * 1000,
+    };
+
+    select(K_MAX(STDIN_FILENO, s->aFdsWakeUp[0]), &readFds, NULL, NULL, &timeout);
+#else
     struct pollfd aPollFds[2] = {
         {.fd = STDIN_FILENO, .events = POLLIN},
         {.fd = s->aFdsWakeUp[0], .events = POLLIN},
     };
+    
+    poll(aPollFds, K_ASIZE(aPollFds), timeoutMs);
+#endif
 
-    poll(aPollFds, K_ASIZE(aPollFds), 1000);
+    char aBuff[128] = {0};
     ssize_t nRead = read(STDIN_FILENO, aBuff, sizeof(aBuff));
 
+#ifdef __APPLE__
+    if (FD_ISSET(s->aFdsWakeUp[0], &readFds))
+#else
     if (aPollFds[1].revents & POLLIN)
+#endif
     {
         uint64_t t = 0;
         K_UNUSED int _ = read(s->aFdsWakeUp[0], &t, 8);

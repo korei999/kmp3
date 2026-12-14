@@ -34,11 +34,11 @@ k_time_diff(k_time_Type endTime, k_time_Type startTime)
 {
     const k_time_Type diff = endTime - startTime;
 
-#if defined _WIN32
+#if defined K_WINDOWS_BUILD
 
     return (diff * 1000000ll) / k_time_frequency();
 
-#elif defined __unix__
+#elif defined K_UNIX_BUILD
 
     return diff / 1000ll;
 

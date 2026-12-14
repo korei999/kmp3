@@ -1,8 +1,8 @@
 #include "ThreadPool.h"
 
-#if defined _WIN32
+#if defined K_WINDOWS_BUILD
     #include <sysinfoapi.h>
-#elif defined __unix__
+#elif defined K_UNIX_BUILD
     #include <unistd.h>
 #endif
 
@@ -276,7 +276,6 @@ k_Arena*
 k_ThreadPoolArena(k_ThreadPool* s)
 {
     (void)s;
-    assert(k_ArenaMemoryReserved(&stl_arena) > 0);
     return &stl_arena;
 }
 

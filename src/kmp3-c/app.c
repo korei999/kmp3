@@ -16,6 +16,10 @@
     #include "platform/sndio/Mixer.h"
 #endif
 
+#ifdef OPT_COREAUDIO
+    #include "platform/coreaudio/Mixer.h"
+#endif
+
 bool app_g_bForceLoggerColors;
 
 app_MIXER app_g_eMixer;
@@ -71,7 +75,9 @@ app_allocMixer(k_IAllocator* pAlloc)
 
         case app_MIXER_COREAUDIO:
         {
-            K_ASSERT(false, "implement this");
+            platform_coreaudio_Mixer* pCA = k_IAllocatorZalloc(pAlloc, sizeof(*pCA));
+            *pCA = platform_coreaudio_MixerCreate();
+            pMixer = &pCA->base;
         }
         break;
 

@@ -1,6 +1,6 @@
 #include "IAllocator.h"
 
-#if defined __unix__
+#if defined K_UNIX_BUILD
 
     #include <unistd.h>
 
@@ -22,7 +22,7 @@ static ssize_t k_s_pageSize;
 ssize_t
 k_getPageSize(void)
 {
-#if defined __unix__
+#if defined K_UNIX_BUILD
     if (k_s_pageSize == 0) k_s_pageSize = getpagesize();
 #elif defined _WIN32
     if (k_s_pageSize == 0)

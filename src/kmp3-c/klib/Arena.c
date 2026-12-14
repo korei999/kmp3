@@ -3,10 +3,10 @@
 #include <assert.h>
 #include <stdlib.h>
 
-#if defined __unix__
+#if defined K_UNIX_BUILD
     #define K_ARENA_MMAP
     #include <sys/mman.h>
-#elif defined _WIN32
+#elif defined K_WINDOWS_BUILD
     #define K_ARENA_WIN32
 
     #ifndef WIN32_LEAN_AND_MEAN

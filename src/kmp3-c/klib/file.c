@@ -2,19 +2,19 @@
 
 #include <stdio.h>
 
-#if defined _WIN32
+#if defined K_WINDOWS_BUILD
     #include <io.h>
     #include <direct.h>
-#elif defined __unix__
+#elif defined K_UNIX_BUILD
     #include <unistd.h>
 #endif
 
 bool
 k_file_isatty(int fd)
 {
-#if defined _WIN32
+#if defined K_WINDOWS_BUILD
     return _isatty(fd);
-#elif defined __unix__
+#elif defined K_UNIX_BUILD
     return isatty(fd);
 #endif
 }
@@ -49,9 +49,9 @@ k_file_load(k_IAllocator* pAlloc, const char* ntsPath)
 ssize_t
 k_file_write(int fd, void* pBuff, ssize_t buffSize)
 {
-#if defined _WIN32
+#if defined K_WINDOWS_BUILD
     return _write(fd, pBuff, buffSize);
-#elif defined __unix__
+#elif defined K_UNIX_BUILD
     return write(fd, pBuff, buffSize);
 #endif
 }
@@ -61,9 +61,9 @@ k_file_cwd(k_IAllocator* pAlloc)
 {
     char aBuff[500] = {0};
 
-#if defined _WIN32
+#if defined K_WINDOWS_BUILD
     _getcwd(aBuff, sizeof(aBuff));
-#elif defined __unix__
+#elif defined K_UNIX_BUILD
     getcwd(aBuff, sizeof(aBuff));
 #endif
 

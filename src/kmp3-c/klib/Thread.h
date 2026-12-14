@@ -3,8 +3,9 @@
 #include "atomic.h"
 
 #include <assert.h>
+#include <stdio.h>
 
-#if defined _WIN32
+#if defined K_WINDOWS_BUILD
 
     #define K_THREAD_WIN32
     #define K_THREAD_LOCAL __declspec( thread )
@@ -25,12 +26,18 @@
 
     typedef DWORD K_THREAD_RESULT;
 
-#elif defined __unix__
+#elif defined K_UNIX_BUILD
 
     #define K_THREAD_UNIX
     #define K_THREAD_LOCAL _Thread_local
     #include <pthread.h>
+
+#ifdef __APPLE__
+    #include <dispatch/dispatch.h>
+#else
     #include <semaphore.h>
+#endif
+
     #include <errno.h>  /* IWYU pragma: keep */
     typedef unsigned K_THREAD_RESULT;
 
@@ -195,13 +202,18 @@ k_MutexInit(k_Mutex* s, K_MUTEX_TYPE eType)
 
     int err = 0;
     pthread_mutexattr_t attr = {0};
+    pthread_mutexattr_init(&attr);
     err = pthread_mutexattr_settype(&attr, eType);
-    if (err != 0) return false;
-
-    err = pthread_mutexattr_destroy(&attr);
-    assert(err == 0);
+    if (err != 0)
+    {
+        fprintf(stderr, "%s\n", strerror(err));
+        return false;
+    }
 
     err = pthread_mutex_init(&s->priv.mtx, &attr);
+    err = pthread_mutexattr_destroy(&attr);
+
+    assert(err == 0);
     if (err != 0) return false;
 
 #endif
@@ -412,7 +424,11 @@ typedef struct k_Semaphore
 
 #elif defined K_THREAD_UNIX
 
+#ifdef __APPLE__
+        dispatch_semaphore_t sem;
+#else
         sem_t sem;
+#endif 
 
 #endif
     } priv;
@@ -433,8 +449,13 @@ k_SemaphoreInit(k_Semaphore* s, int initialCount)
 
 #elif defined K_THREAD_UNIX
 
+#ifdef __APPLE__
+    s->priv.sem = dispatch_semaphore_create(initialCount);
+    return true;
+#else
     if (sem_init(&s->priv.sem, 0, initialCount) != 0)
         return false;
+#endif
 
 #endif
 
@@ -452,7 +473,11 @@ k_SemaphoreDestroy(k_Semaphore* s)
 
 #elif defined K_THREAD_UNIX
 
+#ifdef __APPLE__
+    dispatch_release(s->priv.sem);
+#else
     sem_destroy(&s->priv.sem);
+#endif
 
 #endif
 }
@@ -468,7 +493,11 @@ k_SemaphoreInc(k_Semaphore* s)
 
 #elif defined K_THREAD_UNIX
 
+#ifdef __APPLE__
+    dispatch_semaphore_signal(s->priv.sem);
+#else
     sem_post(&s->priv.sem);
+#endif
 
 #endif
 }
@@ -484,8 +513,13 @@ k_SemaphoreIncN(k_Semaphore* s, int n)
 
 #elif defined K_THREAD_UNIX
 
+#ifdef __APPLE__
+    for (int i = 0; i < n; ++i)
+        dispatch_semaphore_wait(s->priv.sem, DISPATCH_TIME_FOREVER);
+#else
     for (int i = 0; i < n; ++i)
         sem_post(&s->priv.sem);
+#endif
 
 #endif
 }
@@ -499,7 +533,11 @@ k_SemaphoreDec(k_Semaphore* s)
 
 #elif defined K_THREAD_UNIX
 
+#ifdef __APPLE__
+    dispatch_semaphore_wait(s->priv.sem, DISPATCH_TIME_FOREVER);
+#else
     sem_wait(&s->priv.sem);
+#endif
 
 #endif
 }

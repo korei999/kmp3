@@ -1,6 +1,6 @@
 #include "time.h"
 
-#if defined _WIN32
+#if defined K_WINDOWS_BUILD
 
     #ifndef WIN32_LEAN_AND_MEAN
         #define WIN32_LEAN_AND_MEAN 1
@@ -19,7 +19,7 @@
     #undef MAX
     #include <sysinfoapi.h>
 
-#elif defined __unix__
+#elif defined K_UNIX_BUILD
 
     #include <unistd.h>
     #include <time.h>
@@ -35,7 +35,7 @@ k_time_now(void)
     QueryPerformanceCounter(&ret);
     return ret.QuadPart;
 
-#elif defined __unix__
+#elif defined K_UNIX_BUILD
 
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -58,7 +58,7 @@ k_time_frequency(void)
     }
     return s_freq;
 
-#elif defined __unix__
+#elif defined K_UNIX_BUILD
 
     return 1000000000ll;
 

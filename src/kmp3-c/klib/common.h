@@ -1,6 +1,6 @@
 #pragma once
 
-#ifdef __unix
+#if defined __unix || defined __APPLE__
     #define _DEFAULT_SOURCE
     #define _GNU_SOURCE
     #define _XOPEN_SOURCE
@@ -14,13 +14,15 @@
 #if defined _WIN32
     #include <sys/types.h>
 
+    #define K_WINDOWS_BUILD
     #define K_TYPEOF __typeof__
 
     typedef long long ssize_t;
 
-#elif defined __unix__
+#elif defined __unix__ || defined __APPLE__
     #include <sys/types.h>
 
+    #define K_UNIX_BUILD
     #define K_TYPEOF __typeof
 
     #if defined _MSC_VER

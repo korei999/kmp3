@@ -6,11 +6,11 @@
 
 #include <sys/stat.h>
 
-#ifdef __unix__
+#ifdef K_UNIX_BUILD
     #include <sys/wait.h>
 #endif
 
-#ifdef __unix__
+#ifdef K_UNIX_BUILD
     #define K_BUILD_UNIX true
 #else
     #define K_BUILD_UNIX false
@@ -69,7 +69,7 @@ k_build_CommandRunThreadTask(void* pArg)
 {
     char** ppCommands = pArg;
 
-#ifdef __unix__
+#ifdef K_UNIX_BUILD
 
     int pid;
     if ((pid = fork()) == 0)
@@ -160,7 +160,7 @@ k_build_createDirectory(k_StringView svPath, const k_build_Ctx* pBuildCtx)
 
     k_String s = k_StringCreateSv(&pArena->base, svPath);
 
-#ifdef __unix__
+#ifdef K_UNIX_BUILD
     if (mkdir(k_StringData(&s), 0777) != 0 && errno != EEXIST)
 #else
         /* FIXME: handle CreateDirectory error correctly. */

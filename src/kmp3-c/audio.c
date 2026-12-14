@@ -178,7 +178,7 @@ audio_IMixerFillRingBuffer(audio_IMixer* s)
             &s->ring,
             s->nChannels,
             &nSamplesWritten,
-            &s->currentTimeStamp
+            (ssize_t*)&s->currentTimeStamp
         );
         s->currMs = ffmpeg_DecoderGetCurrentMS(&app_g_decoder);
 

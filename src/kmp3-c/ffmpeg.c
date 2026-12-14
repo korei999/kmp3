@@ -139,7 +139,7 @@ ffmpeg_loadLibs(void)
     {
 
 #ifdef __APPLE__
-        s_pLibavformat = ffmpeg_tryLoad(K_SV("libavformat.dylib"));
+        ffmpeg_s_pLibavformat = ffmpeg_tryLoad(K_SV("libavformat.dylib"));
 #else
         ffmpeg_s_pLibavformat = ffmpeg_tryLoad(K_SV("libavformat.so"));
 #endif

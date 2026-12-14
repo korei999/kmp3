@@ -91,9 +91,8 @@ for arg in "$@"; do
     fi
 done
 
-if [ "$COREAUDIO" -eq 1 ] && [ "$(uname -s)" = "Darwin" ]; then
-    DEFS="${DEFS} -DOPT_COREAUDIO"
-    CFLAGS="${CFLAGS} -framework CoreAudio -framework AudioToolbox -framework CoreServices"
+if [ "$(uname -s)" = "Darwin" ]; then
+    COREAUDIO1=1
 fi
 
 if isInstalled bear; then
@@ -213,6 +212,12 @@ if [ "$SNDIO" -eq 1 ]; then
         GOT_SOUND=1
         echo "adding sndio sound backend"
     fi
+fi
+
+if [ "$COREAUDIO" -eq 1 ]; then
+    DEFS="${DEFS} -DOPT_COREAUDIO"
+    CFLAGS="${CFLAGS} -framework CoreAudio -framework AudioToolbox -framework CoreServices"
+    GOT_SOUND=1
 fi
 
 if [ "$GOT_SOUND" -eq 0 ]; then
