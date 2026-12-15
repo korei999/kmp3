@@ -3,7 +3,6 @@
 #include "atomic.h"
 
 #include <assert.h>
-#include <stdio.h>
 
 #if defined K_WINDOWS_BUILD
 
@@ -204,11 +203,7 @@ k_MutexInit(k_Mutex* s, K_MUTEX_TYPE eType)
     pthread_mutexattr_t attr = {0};
     pthread_mutexattr_init(&attr);
     err = pthread_mutexattr_settype(&attr, eType);
-    if (err != 0)
-    {
-        fprintf(stderr, "%s\n", strerror(err));
-        return false;
-    }
+    if (err != 0) return false;
 
     err = pthread_mutex_init(&s->priv.mtx, &attr);
     err = pthread_mutexattr_destroy(&attr);
