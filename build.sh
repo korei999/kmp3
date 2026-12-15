@@ -60,7 +60,7 @@ STRIP=0
 SSE4_2=0
 AVX2=0
 
-if [ "$(uname -s)" = "Darwin" ]; then COREAUDIO1=1; fi
+if [ "$(uname -s)" = "Darwin" ]; then COREAUDIO=1; fi
 if [ "$(uname -s)" = "OpenBSD" ]; then SNDIO=1; fi
 if isInstalled bear; then BEAR=1; fi
 

@@ -4,8 +4,13 @@
 
 #include "klib/Ctx.h"
 
+static bool platform_coreaudio_MixerInit(platform_coreaudio_Mixer* s);
+static void platform_coreaudio_MixerDeinit(platform_coreaudio_Mixer* s);
+static bool platform_coreaudio_MixerPlay(platform_coreaudio_Mixer* s, k_StringView svPath);
 static void platform_coreaudio_MixerPause(platform_coreaudio_Mixer* s, bool bPause);
 static void platform_coreaudio_MixerChangeSampleRate(platform_coreaudio_Mixer* s, uint64_t sampleRate, bool bSave);
+
+static void platform_coreaudio_MixerSetConfig(platform_coreaudio_Mixer* s, double sampleRate, int nChannels, bool bSaveNewConfig);
 
 static void
 platform_coreaudio_MixerSetConfig(platform_coreaudio_Mixer* s, double sampleRate, int nChannels, bool bSaveNewConfig)

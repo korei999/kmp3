@@ -426,9 +426,10 @@ typedef struct k_Semaphore
 
 #ifdef __APPLE__
         dispatch_semaphore_t sem;
+        int initialCount;
 #else
         sem_t sem;
-#endif 
+#endif
 
 #endif
     } priv;
@@ -451,6 +452,7 @@ k_SemaphoreInit(k_Semaphore* s, int initialCount)
 
 #ifdef __APPLE__
     s->priv.sem = dispatch_semaphore_create(initialCount);
+    s->priv.initialCount = initialCount;
     return true;
 #else
     if (sem_init(&s->priv.sem, 0, initialCount) != 0)
@@ -474,6 +476,10 @@ k_SemaphoreDestroy(k_Semaphore* s)
 #elif defined K_THREAD_UNIX
 
 #ifdef __APPLE__
+    /* Attempting to dispose of a semaphore with a count lower than value causes an EXC_BAD_INSTRUCTION exception.
+     * https://developer.apple.com/documentation/dispatch/dispatchsemaphore/init(value:). */
+    for (int i = 0; i < s->priv.initialCount; ++i)
+        dispatch_semaphore_signal(s->priv.sem);
     dispatch_release(s->priv.sem);
 #else
     sem_destroy(&s->priv.sem);
