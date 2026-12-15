@@ -57,7 +57,7 @@ k_LoggerLoop(void* pArg)
         }
     }
 
-    return 0;
+    return (K_THREAD_RESULT){0};
 }
 
 bool
@@ -119,7 +119,10 @@ k_LoggerDestroy(k_Logger* s)
 
     k_ThreadJoin(&s->thread);
 
+#ifndef __APPLE__
+    /* On mac semaphore is automatically released when fully decremented and nothing waits on it. */
     k_SemaphoreDestroy(&s->sem);
+#endif
     k_RingMPSCDestroy(&s->rb, s->pAlloc);
     k_IAllocatorFree(s->pAlloc, s->pDrainBuff);
 }
