@@ -47,7 +47,7 @@ MODE="release"
 
 ALSA=1
 PIPEWIRE=1
-SNDIO=1
+SNDIO=0
 COREAUDIO=0
 CHAFA=1
 MPRIS=1
@@ -60,6 +60,10 @@ STRIP=0
 SSE4_2=0
 AVX2=0
 
+if [ "$(uname -s)" = "Darwin" ]; then COREAUDIO1=1; fi
+if [ "$(uname -s)" = "OpenBSD" ]; then SNDIO=1; fi
+if isInstalled bear; then BEAR=1; fi
+
 for arg in "$@"; do
     if [ "$arg" = "gcc" ]; then CC="gcc"
     elif [ "$arg" = "clang" ]; then CC="clang"
@@ -71,9 +75,9 @@ for arg in "$@"; do
     elif [ "$arg" = "pipewire" ]; then PIPEWIRE=1
     elif [ "$arg" = "no-pipewire" ]; then PIPEWIRE=0
     elif [ "$arg" = "sndio" ]; then SNDIO=1
+    elif [ "$arg" = "no-sndio" ]; then SNDIO=0
     elif [ "$arg" = "coreaudio" ]; then COREAUDIO=1
     elif [ "$arg" = "no-coreaudio" ]; then COREAUDIO=0
-    elif [ "$arg" = "no-sndio" ]; then SNDIO=0
     elif [ "$arg" = "chafa" ]; then CHAFA=1
     elif [ "$arg" = "no-chafa" ]; then CHAFA=0
     elif [ "$arg" = "mpris" ]; then MPRIS=1
@@ -90,14 +94,6 @@ for arg in "$@"; do
     elif [ "$arg" = "strip" ]; then STRIP=1
     fi
 done
-
-if [ "$(uname -s)" = "Darwin" ]; then
-    COREAUDIO1=1
-fi
-
-if isInstalled bear; then
-    BEAR=1
-fi
 
 DBG_CFLAGS=" -Wno-unused-but-set-variable -Wno-unused-function"
 
@@ -218,6 +214,7 @@ if [ "$COREAUDIO" -eq 1 ]; then
     DEFS="${DEFS} -DOPT_COREAUDIO"
     CFLAGS="${CFLAGS} -framework CoreAudio -framework AudioToolbox -framework CoreServices"
     GOT_SOUND=1
+    echo "adding coreaudio sound backend"
 fi
 
 if [ "$GOT_SOUND" -eq 0 ]; then
