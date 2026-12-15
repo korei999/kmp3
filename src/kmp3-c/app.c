@@ -1,7 +1,5 @@
 #include "app.h"
 
-#include "klib/assert.h"
-
 #include "defaults.h"
 
 #ifdef OPT_PIPEWIRE
@@ -75,9 +73,11 @@ app_allocMixer(k_IAllocator* pAlloc)
 
         case app_MIXER_COREAUDIO:
         {
+#ifdef OPT_COREADUIO
             platform_coreaudio_Mixer* pCA = k_IAllocatorZalloc(pAlloc, sizeof(*pCA));
             *pCA = platform_coreaudio_MixerCreate();
             pMixer = &pCA->base;
+#endif
         }
         break;
 
