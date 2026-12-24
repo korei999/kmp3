@@ -1,7 +1,5 @@
 #include "app.h"
 
-#include "defaults.h"
-
 #ifdef OPT_PIPEWIRE
     #include "platform/pipewire/Mixer.h"
 #endif
@@ -29,7 +27,7 @@ bool app_g_bSixelOrKitty;
 bool app_g_bChafaSymbols;
 
 Window* app_g_pWin;
-Config app_g_config = defaults_CONFIG;
+Config app_g_config;
 Player* app_g_pPlayer;
 audio_IMixer* app_g_pMixer;
 ffmpeg_Decoder app_g_decoder;

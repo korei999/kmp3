@@ -18,30 +18,7 @@ DEFS="${DEFS} -DPROJECT_VERSION=\"${PROJECT_VERSION}\""
 DEFS="${DEFS} -DPROJECT_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}"
 DEFS="${DEFS} -DPROJECT_VERSION_MINOR=${PROJECT_VERSION_MINOR}"
 
-isInstalled()
-{
-    if command -v $1 > /dev/null 2>&1; then
-        return 0
-    else
-        return 1
-    fi
-}
-
-if ! isInstalled pkg-config; then
-    echo "pkg-config is required to build this program"
-    exit 1
-fi
-
-if ! [ "${CC+x}" ]; then
-    if isInstalled clang; then
-        CC="clang"
-    elif isInstalled gcc; then
-        CC="gcc"
-    else
-        echo "no C compiler found (gcc/clang)"
-        exit 1
-    fi
-fi
+DBG_CFLAGS=" -Wno-unused-but-set-variable -Wno-unused-function"
 
 MODE="release"
 
@@ -59,6 +36,33 @@ STRIP=0
 
 SSE4_2=0
 AVX2=0
+
+isInstalled()
+{
+    if command -v $1 > /dev/null 2>&1; then
+        return 0
+    else
+        return 1
+    fi
+}
+
+if ! isInstalled pkg-config; then
+    echo "pkg-config is required to build this program"
+    exit 1
+fi
+
+if ! [ "${CC+x}" ]; then
+    if isInstalled clang; then
+        CC="clang"
+        echo "using clang compiler"
+    elif isInstalled gcc; then
+        CC="gcc"
+        echo "using gcc compiler"
+    else
+        echo "no C compiler found (gcc/clang)"
+        exit 1
+    fi
+fi
 
 if [ "$(uname -s)" = "Darwin" ]; then COREAUDIO=1; fi
 if [ "$(uname -s)" = "OpenBSD" ]; then SNDIO=1; fi
@@ -94,8 +98,6 @@ for arg in "$@"; do
     elif [ "$arg" = "strip" ]; then STRIP=1
     fi
 done
-
-DBG_CFLAGS=" -Wno-unused-but-set-variable -Wno-unused-function"
 
 if [ "$MODE" = "release" ]; then
     CFLAGS="${CFLAGS} -O3"

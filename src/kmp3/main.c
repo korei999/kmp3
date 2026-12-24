@@ -387,6 +387,8 @@ done:
 int
 main(int argc, char** argv)
 {
+    app_g_config = defaults_CONFIG;
+
     k_Ctx* pCtx = k_CtxAllocGlobal(
         (k_LoggerInitOpts){
             .eFlags = K_LOGGER_FLAG_COLORS | K_LOGGER_FLAG_SOURCE,
@@ -395,7 +397,7 @@ main(int argc, char** argv)
             .eLogLevel = app_g_config.loggerLevel,
         },
         (k_ThreadPoolInitOpts){
-            .arenaReserve = defaults_CONFIG.arenaReserveVirtualSpace,
+            .arenaReserve = app_g_config.arenaReserveVirtualSpace,
         }
     );
 
