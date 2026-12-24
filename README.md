@@ -37,5 +37,5 @@ For image support: `chafa glib-2.0 libswscale`.
 ### Build
 ```
 ./build.sh
-# put `kmp3` anywhere to your $PATH
 ```
+Then put `kmp3` anywhere to your $PATH.
