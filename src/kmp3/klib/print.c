@@ -1060,7 +1060,7 @@ ssize_t
 k_print_formatWNts(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, const void* arg)
 {
     const wchar_t* pWNts = arg;
-    const ssize_t maxLen = pFmtArgs->maxLen == K_NPOS ? pWNts ? wcslen(pWNts) : 0 : pFmtArgs->maxLen;
+    const ssize_t maxLen = pFmtArgs->maxLen == K_NPOS ? pWNts ? (ssize_t)wcslen(pWNts) : 0 : pFmtArgs->maxLen;
     ssize_t nn = 0;
 
     for (ssize_t i = 0; i < maxLen; ++i)
