@@ -8,7 +8,7 @@ arch=('x86_64' 'aarch64')
 url="https://github.com/korei999/kmp3.git"
 license=('MIT')
 depends=('ffmpeg' 'libpipewire' 'chafa' 'glib2' 'systemd-libs')
-makedepends=('git' 'cmake')
+makedepends=('git')
 # optdepends=('chafa: for image display support'
 #             'systemd-libs: for mpris-dbus support')
 # conflicts=('kmp3')
@@ -23,12 +23,11 @@ pkgver() {
 }
 
 build() {
-	cd "$_gitname"
-    cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
-    cmake --build ./build -j
+    cd "$_gitname"
+    ./build.sh release debug-symbols
 }
 
 package() {
-	cd "$_gitname"
-    install -Dm755 build/kmp3 "$pkgdir/usr/bin/kmp3"
+    cd "$_gitname"
+    install -Dm755 kmp3 "$pkgdir/usr/bin/kmp3"
 }

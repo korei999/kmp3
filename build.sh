@@ -2,7 +2,7 @@
 
 set -eu
 
-PROJECT_NAME="kmp3-c"
+PROJECT_NAME="kmp3"
 PROJECT_VERSION="2.0"
 PROJECT_VERSION_MAJOR=2
 PROJECT_VERSION_MINOR=0
@@ -266,7 +266,7 @@ compile()
     fi
 
     set -x
-    "$@" $CFLAGS $OPTS $DEFS -I src/kmp3-c/klib/ThirdParty/ -I src/kmp3-c src/kmp3-c/main.c $LDFLAGS -o "$PROJECT_NAME"
+    "$@" $CFLAGS $OPTS $DEFS -I src/kmp3/klib/ThirdParty/ -I src/kmp3 src/kmp3/main.c $LDFLAGS -o "$PROJECT_NAME"
     set +x
     if [ "$STRIP" -eq 1 ]; then
         if isInstalled llvm-strip;then
