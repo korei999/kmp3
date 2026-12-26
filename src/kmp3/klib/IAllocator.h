@@ -68,9 +68,9 @@ k_IAllocatorAlloc(k_IAllocator* s, void* p, ssize_t size)
 #define K_ALIGN_UP(x, to) ((((x) + (to) - 1) / (to)) * (to))
 
 #define K_IALLOC(pAlloc, type, ...) (type*)k_IAllocatorAlloc(pAlloc, &(type) {__VA_ARGS__}, sizeof(type))
-#define K_IMALLOC_T(pAlloc, type, count) (type*)k_IAllocatorMalloc(pAlloc, sizeof(type) * count)
-#define K_IZALLOC_T(pAlloc, type, count) (type*)k_IAllocatorZalloc(pAlloc, sizeof(type) * count)
-#define K_IREALLOC_T(pAlloc, type, ptr, oldCount, newCount) (type*)k_IAllocatorRealloc(pAlloc, ptr, sizeof(type) * oldCount, sizeof(type) * newCount)
+#define K_IMALLOC_T(pAlloc, type, count) (type*)k_IAllocatorMalloc(pAlloc, sizeof(type) * (count))
+#define K_IZALLOC_T(pAlloc, type, count) (type*)k_IAllocatorZalloc(pAlloc, sizeof(type) * (count))
+#define K_IREALLOC_T(pAlloc, type, ptr, oldCount, newCount) (type*)k_IAllocatorRealloc(pAlloc, ptr, sizeof(type) * (oldCount), sizeof(type) * (newCount))
 
 #define K_SIZE_MIN 2ll
 #define K_SIZE_1K 1024ll

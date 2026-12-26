@@ -348,7 +348,6 @@ PlayerSelectFocused(Player* s)
         return;
     }
 
-    // K_CTX_LOG_DEBUG("idxs:  {[({sz}) {sz}]PU16}", sizeof(s->vSongIdxs.pData[0]), s->vSongIdxs.size, s->vSongIdxs.pData);
     K_CTX_LOG_DEBUG("selected: {PSv}", VecSVGetP(&s->vSongs, VecU16Get(&s->vSongIdxs, s->focusedI)));
     PlayerSelectFinal(s, VecU16Get(&s->vSongIdxs, s->focusedI));
 }
@@ -357,7 +356,7 @@ void
 PlayerTogglePause(Player* s)
 {
     audio_IMixer* pMix = app_g_pMixer;
-    audio_IMixerPause(pMix, !k_atomic_U8LoadRelaxed(&pMix->atom_bPaused));
+    audio_IMixerPause(pMix, !k_atomic_U8Load(&pMix->atom_bPaused));
 }
 
 void

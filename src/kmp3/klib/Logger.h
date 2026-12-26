@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Arena.h"
-#include "Thread.h"
+#include "ThreadPool.h"
 #include "RingMPSC.h"
 #include "StringView.h"
 
@@ -59,12 +59,11 @@ typedef struct k_Logger
     k_LoggerSinkPfn pfnSink;
     void* pSinkArg;
     k_RingMPSC rb;
-    k_atomic_Int nPosts;
     ssize_t buffSize;
     uint8_t* pDrainBuff;
     uint8_t* pSecondaryBuff;
-    k_Semaphore sem;
-    k_Thread thread;
+    k_ThreadPool* pThreadPool;
+    int threadPoolStageI;
     int fd;
     K_LOGGER_LEVEL eLogLevel;
     bool bStarted;
@@ -74,6 +73,7 @@ typedef struct k_Logger
 
 typedef struct k_LoggerInitOpts
 {
+    int threadPoolStageI; /* If :ut of bounds, the caller will print the message itself. */
     k_LoggerFormatHeaderPfn pfnFormat; /* k_LoggerDefaultFormatter if null. */
     void* pFormatArg;
     k_LoggerSinkPfn pfnSink; /* k_LoggerDefaultSink if null. */
@@ -84,7 +84,7 @@ typedef struct k_LoggerInitOpts
     K_LOGGER_FLAGS eFlags;
 } k_LoggerInitOpts;
 
-bool k_LoggerInit(k_Logger* s, k_IAllocator* pAlloc, k_LoggerInitOpts opts);
+bool k_LoggerInit(k_Logger* s, k_IAllocator* pAlloc, k_LoggerInitOpts opts, k_ThreadPool* pThreadPool);
 void k_LoggerDestroy(k_Logger* s);
 void k_LoggerPostVaList(k_Logger* s, k_Arena* pArena, K_LOGGER_LEVEL eLevel, const char* ntsFile, const char* ntsFunc, ssize_t line, const k_StringView svFmt, va_list* pArgs);
 void k_LoggerPostSv(k_Logger* s, k_Arena* pArena, K_LOGGER_LEVEL eLevel, const char* ntsFile, const char* ntsFunc, ssize_t line, const k_StringView svFmt, ...);

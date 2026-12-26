@@ -74,29 +74,29 @@ typedef struct k_atomic_Int
     volatile k_atomic_IntType volNum;
 } k_atomic_Int;
 
-K_ALWAYS_INLINE static k_atomic_IntType k_atomic_IntLoadRelaxed(k_atomic_Int* s);
+K_ALWAYS_INLINE static k_atomic_IntType k_atomic_IntLoad(k_atomic_Int* s);
 K_ALWAYS_INLINE static k_atomic_IntType k_atomic_IntLoadAcquire(k_atomic_Int* s);
 K_ALWAYS_INLINE static void k_atomic_IntStoreRelease(k_atomic_Int* s, k_atomic_IntType val);
-K_ALWAYS_INLINE static k_atomic_IntType k_atomic_IntAddRelaxed(k_atomic_Int* s, k_atomic_IntType val);
+K_ALWAYS_INLINE static k_atomic_IntType k_atomic_IntAdd(k_atomic_Int* s, k_atomic_IntType val);
 K_ALWAYS_INLINE static k_atomic_IntType k_atomic_IntAddRelease(k_atomic_Int* s, k_atomic_IntType val);
-K_ALWAYS_INLINE static k_atomic_IntType k_atomic_IntSubRelaxed(k_atomic_Int* s, k_atomic_IntType val);
+K_ALWAYS_INLINE static k_atomic_IntType k_atomic_IntSub(k_atomic_Int* s, k_atomic_IntType val);
 K_ALWAYS_INLINE static k_atomic_IntType k_atomic_IntSubRelease(k_atomic_Int* s, k_atomic_IntType val);
-K_ALWAYS_INLINE static bool k_atomic_IntCASRelaxed(k_atomic_Int* s, k_atomic_IntType* pExpected, k_atomic_IntType desired);
+K_ALWAYS_INLINE static bool k_atomic_IntCAS(k_atomic_Int* s, k_atomic_IntType* pExpected, k_atomic_IntType desired);
 
 typedef struct k_atomic_U64
 {
     volatile uint64_t volNum;
 } k_atomic_U64;
 
-K_ALWAYS_INLINE static uint64_t k_atomic_U64LoadRelaxed(const k_atomic_U64* s);
+K_ALWAYS_INLINE static uint64_t k_atomic_U64Load(const k_atomic_U64* s);
 K_ALWAYS_INLINE static uint64_t k_atomic_U64LoadAcquire(k_atomic_U64* s);
-K_ALWAYS_INLINE static void k_atomic_U64StoreRelaxed(k_atomic_U64* s, uint64_t val);
+K_ALWAYS_INLINE static void k_atomic_U64Store(k_atomic_U64* s, uint64_t val);
 K_ALWAYS_INLINE static void k_atomic_U64StoreRelease(k_atomic_U64* s, uint64_t val);
-K_ALWAYS_INLINE static bool k_atomic_U64CASRelaxed(k_atomic_U64* s, uint64_t* pExpected, uint64_t desired);
+K_ALWAYS_INLINE static bool k_atomic_U64CAS(k_atomic_U64* s, uint64_t* pExpected, uint64_t desired);
 K_ALWAYS_INLINE static bool k_atomic_U64CASRelease(k_atomic_U64* s, uint64_t* pExpected, uint64_t desired);
-K_ALWAYS_INLINE static uint64_t k_atomic_U64AddRelaxed(k_atomic_U64* s, uint64_t val);
+K_ALWAYS_INLINE static uint64_t k_atomic_U64Add(k_atomic_U64* s, uint64_t val);
 K_ALWAYS_INLINE static uint64_t k_atomic_U64AddRelease(k_atomic_U64* s, uint64_t val);
-K_ALWAYS_INLINE static uint64_t k_atomic_U64SubRelaxed(k_atomic_U64* s, uint64_t val);
+K_ALWAYS_INLINE static uint64_t k_atomic_U64Sub(k_atomic_U64* s, uint64_t val);
 K_ALWAYS_INLINE static uint64_t k_atomic_U64SubRelease(k_atomic_U64* s, uint64_t val);
 
 typedef struct k_atomic_U8
@@ -104,17 +104,17 @@ typedef struct k_atomic_U8
     volatile uint8_t volNum;
 } k_atomic_U8;
 
-K_ALWAYS_INLINE static uint8_t k_atomic_U8LoadRelaxed(const k_atomic_U8* s);
+K_ALWAYS_INLINE static uint8_t k_atomic_U8Load(const k_atomic_U8* s);
 K_ALWAYS_INLINE static uint8_t k_atomic_U8LoadAcquire(const k_atomic_U8* s);
-K_ALWAYS_INLINE static void k_atomic_U8StoreRelaxed(k_atomic_U8* s, uint8_t val);
+K_ALWAYS_INLINE static void k_atomic_U8Store(k_atomic_U8* s, uint8_t val);
 K_ALWAYS_INLINE static void k_atomic_U8StoreRelease(k_atomic_U8* s, uint8_t val);
 K_ALWAYS_INLINE static bool k_atomic_U8CASAcquire(k_atomic_U8* s, uint8_t* pExpected, uint8_t desired);
-K_ALWAYS_INLINE static bool k_atomic_U8CASRelaxed(k_atomic_U8* s, uint8_t* pExpected, uint8_t desired);
+K_ALWAYS_INLINE static bool k_atomic_U8CAS(k_atomic_U8* s, uint8_t* pExpected, uint8_t desired);
 
 #if defined _WIN32
 
 K_ALWAYS_INLINE static k_atomic_IntType
-k_atomic_IntLoadRelaxed(k_atomic_Int* s)
+k_atomic_IntLoad(k_atomic_Int* s)
 {
     return InterlockedCompareExchangeNoFence(&s->volNum, 0, 0);
 }
@@ -132,7 +132,7 @@ k_atomic_IntStoreRelease(k_atomic_Int* s, k_atomic_IntType val)
 }
 
 K_ALWAYS_INLINE static k_atomic_IntType
-k_atomic_IntAddRelaxed(k_atomic_Int* s, k_atomic_IntType val)
+k_atomic_IntAdd(k_atomic_Int* s, k_atomic_IntType val)
 {
     return InterlockedAddNoFence(&s->volNum, val) - val;
 }
@@ -144,7 +144,7 @@ k_atomic_IntAddRelease(k_atomic_Int* s, k_atomic_IntType val)
 }
 
 K_ALWAYS_INLINE static k_atomic_IntType
-k_atomic_IntSubRelaxed(k_atomic_Int* s, k_atomic_IntType val)
+k_atomic_IntSub(k_atomic_Int* s, k_atomic_IntType val)
 {
     return InterlockedAddNoFence(&s->volNum, -val) + val;
 }
@@ -156,7 +156,7 @@ k_atomic_IntSubRelease(k_atomic_Int* s, k_atomic_IntType val)
 }
 
 K_ALWAYS_INLINE static bool
-k_atomic_IntCASRelaxed(k_atomic_Int* s, k_atomic_IntType* pExpected, k_atomic_IntType desired)
+k_atomic_IntCAS(k_atomic_Int* s, k_atomic_IntType* pExpected, k_atomic_IntType desired)
 {
     k_atomic_IntType r = InterlockedCompareExchangeNoFence(&s->volNum, desired, *pExpected);
     if (r == *pExpected)
@@ -171,7 +171,7 @@ k_atomic_IntCASRelaxed(k_atomic_Int* s, k_atomic_IntType* pExpected, k_atomic_In
 }
 
 K_ALWAYS_INLINE static uint64_t
-k_atomic_U64LoadRelaxed(const k_atomic_U64* s)
+k_atomic_U64Load(const k_atomic_U64* s)
 {
     return InterlockedCompareExchangeNoFence64((volatile __int64*)&s->volNum, 0, 0);
 }
@@ -183,7 +183,7 @@ k_atomic_U64LoadAcquire(k_atomic_U64* s)
 }
 
 K_ALWAYS_INLINE static void
-k_atomic_U64StoreRelaxed(k_atomic_U64* s, uint64_t val)
+k_atomic_U64Store(k_atomic_U64* s, uint64_t val)
 {
     InterlockedExchangeNoFence64((volatile __int64*)&s->volNum, val);
 }
@@ -195,7 +195,7 @@ k_atomic_U64StoreRelease(k_atomic_U64* s, uint64_t val)
 }
 
 K_ALWAYS_INLINE static bool
-k_atomic_U64CASRelaxed(k_atomic_U64* s, uint64_t* pExpected, uint64_t desired)
+k_atomic_U64CAS(k_atomic_U64* s, uint64_t* pExpected, uint64_t desired)
 {
     uint64_t r = InterlockedCompareExchangeNoFence64((volatile __int64*)&s->volNum, desired, *pExpected);
     if (r == *pExpected)
@@ -225,7 +225,7 @@ k_atomic_U64CASRelease(k_atomic_U64* s, uint64_t* pExpected, uint64_t desired)
 }
 
 K_ALWAYS_INLINE static uint64_t
-k_atomic_U64AddRelaxed(k_atomic_U64* s, uint64_t val)
+k_atomic_U64Add(k_atomic_U64* s, uint64_t val)
 {
     return InterlockedAddNoFence64((volatile __int64*)&s->volNum, val) - val;
 }
@@ -237,7 +237,7 @@ k_atomic_U64AddRelease(k_atomic_U64* s, uint64_t val)
 }
 
 K_ALWAYS_INLINE static uint64_t
-k_atomic_U64SubRelaxed(k_atomic_U64* s, uint64_t val)
+k_atomic_U64Sub(k_atomic_U64* s, uint64_t val)
 {
     return InterlockedAddNoFence64((volatile __int64*)&s->volNum, -val) + val;
 }
@@ -249,13 +249,13 @@ k_atomic_U64SubRelease(k_atomic_U64* s, uint64_t val)
 }
 
 K_ALWAYS_INLINE static uint8_t
-k_atomic_U8LoadRelaxed(const k_atomic_U8* s)
+k_atomic_U8Load(const k_atomic_U8* s)
 {
     return _InterlockedCompareExchange8((volatile char*)&s->volNum, 0, 0);
 }
 
 K_ALWAYS_INLINE static void
-k_atomic_U8StoreRelaxed(k_atomic_U8* s, uint8_t val)
+k_atomic_U8Store(k_atomic_U8* s, uint8_t val)
 {
     InterlockedExchange8((volatile char*)&s->volNum, val);
 }
@@ -282,7 +282,7 @@ k_atomic_U8CASAcquire(k_atomic_U8* s, uint8_t* pExpected, uint8_t desired)
 }
 
 K_ALWAYS_INLINE static bool
-k_atomic_U8CASRelaxed(k_atomic_U8* s, uint8_t* pExpected, uint8_t desired)
+k_atomic_U8CAS(k_atomic_U8* s, uint8_t* pExpected, uint8_t desired)
 {
     uint8_t r = _InterlockedCompareExchange8((volatile char*)&s->volNum, desired, *pExpected);
     if (r == *pExpected)
@@ -299,7 +299,7 @@ k_atomic_U8CASRelaxed(k_atomic_U8* s, uint8_t* pExpected, uint8_t desired)
 #elif defined K_UNIX_BUILD
 
 K_ALWAYS_INLINE static k_atomic_IntType
-k_atomic_IntLoadRelaxed(k_atomic_Int* s)
+k_atomic_IntLoad(k_atomic_Int* s)
 {
     return __atomic_load_n(&s->volNum, __ATOMIC_RELAXED);
 }
@@ -317,13 +317,13 @@ k_atomic_IntStoreRelease(k_atomic_Int* s, k_atomic_IntType val)
 }
 
 K_ALWAYS_INLINE static k_atomic_IntType
-k_atomic_IntAddRelaxed(k_atomic_Int* s, k_atomic_IntType val)
+k_atomic_IntAdd(k_atomic_Int* s, k_atomic_IntType val)
 {
     return __atomic_fetch_add(&s->volNum, val, __ATOMIC_RELAXED);
 }
 
 K_ALWAYS_INLINE static k_atomic_IntType
-k_atomic_IntSubRelaxed(k_atomic_Int* s, k_atomic_IntType val)
+k_atomic_IntSub(k_atomic_Int* s, k_atomic_IntType val)
 {
     return __atomic_fetch_sub(&s->volNum, val, __ATOMIC_RELAXED);
 }
@@ -341,13 +341,13 @@ k_atomic_IntSubRelease(k_atomic_Int* s, k_atomic_IntType val)
 }
 
 K_ALWAYS_INLINE static bool
-k_atomic_IntCASRelaxed(k_atomic_Int* s, k_atomic_IntType* pExpected, k_atomic_IntType desired)
+k_atomic_IntCAS(k_atomic_Int* s, k_atomic_IntType* pExpected, k_atomic_IntType desired)
 {
     return __atomic_compare_exchange_n(&s->volNum, pExpected, desired, false /* weak */, __ATOMIC_RELAXED, __ATOMIC_RELAXED);
 }
 
 K_ALWAYS_INLINE static uint64_t
-k_atomic_U64LoadRelaxed(const k_atomic_U64* s)
+k_atomic_U64Load(const k_atomic_U64* s)
 {
     return __atomic_load_n(&s->volNum, __ATOMIC_RELAXED);
 }
@@ -359,7 +359,7 @@ k_atomic_U64LoadAcquire(k_atomic_U64* s)
 }
 
 K_ALWAYS_INLINE static void
-k_atomic_U64StoreRelaxed(k_atomic_U64* s, uint64_t val)
+k_atomic_U64Store(k_atomic_U64* s, uint64_t val)
 {
     __atomic_store_n(&s->volNum, val, __ATOMIC_RELAXED);
 }
@@ -371,7 +371,7 @@ k_atomic_U64StoreRelease(k_atomic_U64* s, uint64_t val)
 }
 
 K_ALWAYS_INLINE static bool
-k_atomic_U64CASRelaxed(k_atomic_U64* s, uint64_t* pExpected, uint64_t desired)
+k_atomic_U64CAS(k_atomic_U64* s, uint64_t* pExpected, uint64_t desired)
 {
     return __atomic_compare_exchange_n(&s->volNum, pExpected, desired, false /* weak */, __ATOMIC_RELAXED, __ATOMIC_RELAXED);
 }
@@ -383,7 +383,7 @@ k_atomic_U64CASRelease(k_atomic_U64* s, uint64_t* pExpected, uint64_t desired)
 }
 
 K_ALWAYS_INLINE static uint64_t
-k_atomic_U64AddRelaxed(k_atomic_U64* s, uint64_t val)
+k_atomic_U64Add(k_atomic_U64* s, uint64_t val)
 {
     return __atomic_fetch_add(&s->volNum, val, __ATOMIC_RELAXED);
 }
@@ -395,7 +395,7 @@ k_atomic_U64AddRelease(k_atomic_U64* s, uint64_t val)
 }
 
 K_ALWAYS_INLINE static uint64_t
-k_atomic_U64SubRelaxed(k_atomic_U64* s, uint64_t val)
+k_atomic_U64Sub(k_atomic_U64* s, uint64_t val)
 {
     return __atomic_fetch_sub(&s->volNum, val, __ATOMIC_RELAXED);
 }
@@ -407,7 +407,7 @@ k_atomic_U64SubRelease(k_atomic_U64* s, uint64_t val)
 }
 
 K_ALWAYS_INLINE static uint8_t
-k_atomic_U8LoadRelaxed(const k_atomic_U8* s)
+k_atomic_U8Load(const k_atomic_U8* s)
 {
     return __atomic_load_n(&s->volNum, __ATOMIC_RELAXED);
 }
@@ -419,7 +419,7 @@ k_atomic_U8LoadAcquire(const k_atomic_U8* s)
 }
 
 K_ALWAYS_INLINE static void
-k_atomic_U8StoreRelaxed(k_atomic_U8* s, uint8_t val)
+k_atomic_U8Store(k_atomic_U8* s, uint8_t val)
 {
     __atomic_store_n(&s->volNum, val, __ATOMIC_RELAXED);
 }
@@ -437,7 +437,7 @@ k_atomic_U8CASAcquire(k_atomic_U8* s, uint8_t* pExpected, uint8_t desired)
 }
 
 K_ALWAYS_INLINE static bool
-k_atomic_U8CASRelaxed(k_atomic_U8* s, uint8_t* pExpected, uint8_t desired)
+k_atomic_U8CAS(k_atomic_U8* s, uint8_t* pExpected, uint8_t desired)
 {
     return __atomic_compare_exchange_n(&s->volNum, pExpected, desired, false /* weak */, __ATOMIC_RELAXED, __ATOMIC_RELAXED);
 }

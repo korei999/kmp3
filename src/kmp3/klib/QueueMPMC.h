@@ -70,7 +70,7 @@ k_QueueMPMCInit(k_QueueMPMC* s, k_IAllocator* pAlloc, k_QueueMPMCInitOpts opts)
     for (ssize_t i = 0; i < cap; ++i)
     {
         k_QueueMPMCSlot* pSlot = (k_QueueMPMCSlot*)(s->pData + s->stride*i);
-        k_atomic_U64StoreRelaxed(&pSlot->seq, i);
+        k_atomic_U64Store(&pSlot->seq, i);
     }
 
     k_atomic_U64StoreRelease(&s->tailI, 0);
@@ -83,7 +83,7 @@ k_QueueMPMCPush(k_QueueMPMC* s, const void* p, ssize_t size)
 {
     assert(size <= s->stride - (ssize_t)sizeof(k_QueueMPMCSlot));
 
-    uint64_t tailI = k_atomic_U64LoadRelaxed(&s->tailI);
+    uint64_t tailI = k_atomic_U64Load(&s->tailI);
     k_QueueMPMCSlot* pSlot;
 
 again:
@@ -92,7 +92,7 @@ again:
     ssize_t diff = (ssize_t)seq - (ssize_t)tailI;
     if (diff == 0)
     {
-        if (!k_atomic_U64CASRelaxed(&s->tailI, &tailI, tailI + 1))
+        if (!k_atomic_U64CAS(&s->tailI, &tailI, tailI + 1))
             goto again;
     }
     else if (diff < 0)
@@ -101,7 +101,7 @@ again:
     }
     else
     {
-        tailI = k_atomic_U64LoadRelaxed(&s->tailI);
+        tailI = k_atomic_U64Load(&s->tailI);
         goto again;
     }
 
@@ -118,7 +118,7 @@ k_QueueMPMCPushV(k_QueueMPMC* s, const k_Span* pSpans, ssize_t nSpans)
     assert(totalSize <= s->stride - (ssize_t)sizeof(k_QueueMPMCSlot));
     (void)totalSize;
 
-    uint64_t tailI = k_atomic_U64LoadRelaxed(&s->tailI);
+    uint64_t tailI = k_atomic_U64Load(&s->tailI);
     k_QueueMPMCSlot* pSlot;
 
 again:
@@ -127,7 +127,7 @@ again:
     ssize_t diff = (ssize_t)seq - (ssize_t)tailI;
     if (diff == 0)
     {
-        if (!k_atomic_U64CASRelaxed(&s->tailI, &tailI, tailI + 1))
+        if (!k_atomic_U64CAS(&s->tailI, &tailI, tailI + 1))
             goto again;
     }
     else if (diff < 0)
@@ -136,7 +136,7 @@ again:
     }
     else
     {
-        tailI = k_atomic_U64LoadRelaxed(&s->tailI);
+        tailI = k_atomic_U64Load(&s->tailI);
         goto again;
     }
 
@@ -151,16 +151,16 @@ k_QueueMPMCPop(k_QueueMPMC* s, void* pDest, ssize_t size)
 {
     assert(size <= s->stride - (ssize_t)sizeof(k_QueueMPMCSlot));
 
-    uint64_t headI = k_atomic_U64LoadRelaxed(&s->headI);
+    uint64_t headI = k_atomic_U64Load(&s->headI);
     k_QueueMPMCSlot* pSlot;
 
 again:
     pSlot = (k_QueueMPMCSlot*)(s->pData + (headI & s->capMinusOne)*s->stride);
-    uint64_t seq = k_atomic_U64LoadRelaxed(&pSlot->seq);
+    uint64_t seq = k_atomic_U64Load(&pSlot->seq);
     ssize_t diff = (ssize_t)seq - (ssize_t)(headI + 1);
     if (diff == 0)
     {
-        if (!k_atomic_U64CASRelaxed(&s->headI, &headI, headI + 1))
+        if (!k_atomic_U64CAS(&s->headI, &headI, headI + 1))
             goto again;
     }
     else if (diff < 0)
@@ -169,7 +169,7 @@ again:
     }
     else
     {
-        headI = k_atomic_U64LoadRelaxed(&s->headI);
+        headI = k_atomic_U64Load(&s->headI);
         goto again;
     }
 
@@ -188,7 +188,7 @@ k_QueueMPMCSlotSize(const k_QueueMPMC* s)
 static inline ssize_t
 k_QueueMPMCSize(const k_QueueMPMC* s)
 {
-    return k_atomic_U64LoadRelaxed(&s->tailI) - k_atomic_U64LoadRelaxed(&s->headI);
+    return k_atomic_U64Load(&s->tailI) - k_atomic_U64Load(&s->headI);
 }
 
 static inline ssize_t

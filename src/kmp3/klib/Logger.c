@@ -17,56 +17,36 @@ typedef struct LogHeader
     uint8_t pMem[];
 } LogHeader;
 
-static K_THREAD_RESULT
-k_LoggerLoop(void* pArg)
+static void
+k_LoggerTask(void* pArg)
 {
     k_Logger* s = pArg;
 
-    while (true)
-    {
-        ssize_t line = 0;
-        K_LOGGER_LEVEL eLevel = 0;
-        LogHeader* pHeader = (LogHeader*)s->pDrainBuff;
+    ssize_t line = 0;
+    K_LOGGER_LEVEL eLevel = 0;
+    LogHeader* pHeader = (LogHeader*)s->pDrainBuff;
 
-        const int nPosts = k_atomic_IntLoadRelaxed(&s->nPosts);
+    k_Span sp = k_RingMPSCPop(&s->rb, (k_RingMPSCPopOpts){
+        .pDestOrNull = pHeader,
+        .destSize = s->buffSize}
+    );
+    if (sp.pData == NULL) return;
 
-        if (nPosts > 0)
-        {
-            k_Span sp = k_RingMPSCPop(&s->rb, (k_RingMPSCPopOpts){
-                .pDestOrNull = pHeader,
-                .destSize = s->buffSize}
-            );
-            if (sp.pData == NULL) continue;
+    eLevel = pHeader->lineAndLevel >> 56;
+    line = pHeader->lineAndLevel & ~(255ull << 56ull);
 
-            eLevel = pHeader->lineAndLevel >> 56;
-            line = pHeader->lineAndLevel & ~(255ull << 56ull);
-
-            const ssize_t nn = s->pfnFormatHeader(
-                s, s->pFormatHeaderArg, eLevel, pHeader->ntsFile, pHeader->ntsFunc, line,
-                (k_Span){.pData = s->pSecondaryBuff, .size = s->buffSize}
-            );
-            memcpy(s->pSecondaryBuff + nn, (uint8_t*)sp.pData + sizeof(LogHeader), sp.size - sizeof(LogHeader));
-            s->pfnSink(s, s->pSinkArg, (k_Span){s->pSecondaryBuff, nn + sp.size - sizeof(LogHeader)});
-
-            k_atomic_IntSubRelaxed(&s->nPosts, 1);
-        }
-        else
-        {
-            if (k_atomic_U8LoadRelaxed(&s->bDone) && nPosts <= 0) break;
-            k_SemaphoreDec(&s->sem);
-        }
-    }
-
-    return (K_THREAD_RESULT){0};
+    const ssize_t nn = s->pfnFormatHeader(
+        s, s->pFormatHeaderArg, eLevel, pHeader->ntsFile, pHeader->ntsFunc, line,
+        (k_Span){.pData = s->pSecondaryBuff, .size = s->buffSize}
+    );
+    memcpy(s->pSecondaryBuff + nn, (uint8_t*)sp.pData + sizeof(LogHeader), sp.size - sizeof(LogHeader));
+    s->pfnSink(s, s->pSinkArg, (k_Span){s->pSecondaryBuff, nn + sp.size - sizeof(LogHeader)});
 }
 
 bool
-k_LoggerInit(k_Logger* s, k_IAllocator* pAlloc, k_LoggerInitOpts opts)
+k_LoggerInit(k_Logger* s, k_IAllocator* pAlloc, k_LoggerInitOpts opts, k_ThreadPool* pThreadPool)
 {
     if (opts.ringBufferSize <= 0) return true;
-
-    s->sem = (k_Semaphore){0};
-    if (!k_SemaphoreInit(&s->sem, 1)) return false;
 
     s->pAlloc = pAlloc;
 
@@ -82,8 +62,6 @@ k_LoggerInit(k_Logger* s, k_IAllocator* pAlloc, k_LoggerInitOpts opts)
     }
     s->pSecondaryBuff = s->pDrainBuff + s->buffSize;
 
-    s->nPosts.volNum = 0;
-
     if (opts.pfnFormat) s->pfnFormatHeader = opts.pfnFormat;
     else s->pfnFormatHeader = k_LoggerDefaultFormatter;
 
@@ -98,11 +76,12 @@ k_LoggerInit(k_Logger* s, k_IAllocator* pAlloc, k_LoggerInitOpts opts)
 
     s->eFlags = opts.eFlags;
 
+    s->pThreadPool = pThreadPool;
+    s->threadPoolStageI = pThreadPool ? opts.threadPoolStageI : -1;
+
     if ((opts.eFlags & K_LOGGER_FLAG_COLORS) || k_file_isatty(opts.fd))
         s->eFlags |= K_LOGGER_FLAG_COLORS;
     else s->eFlags &= ~K_LOGGER_FLAG_COLORS;
-
-    k_ThreadInit(&s->thread, k_LoggerLoop, s);
 
     s->bStarted = true;
 
@@ -114,12 +93,7 @@ k_LoggerDestroy(k_Logger* s)
 {
     if (!s->bStarted) return;
 
-    k_atomic_U8StoreRelaxed(&s->bDone, true);
-    k_SemaphoreInc(&s->sem);
-
-    k_ThreadJoin(&s->thread);
-
-    k_SemaphoreDestroy(&s->sem);
+    k_atomic_U8Store(&s->bDone, true);
 
     k_RingMPSCDestroy(&s->rb, s->pAlloc);
     k_IAllocatorFree(s->pAlloc, s->pDrainBuff);
@@ -129,6 +103,7 @@ static bool
 k_LoggerPushMsg(k_Logger* s, K_LOGGER_LEVEL eLevel, const char* ntsFile, const char* ntsFunc, ssize_t line, const k_StringView svMsg)
 {
     if (svMsg.size + (ssize_t)sizeof(LogHeader) + k_RingMPSCHeaderSize() > k_RingMPSCCap(&s->rb)) return false;
+    if (k_atomic_U8Load(&s->bDone)) return false;
 
     LogHeader lh = {
         .ntsFile = ntsFile,
@@ -141,18 +116,25 @@ k_LoggerPushMsg(k_Logger* s, K_LOGGER_LEVEL eLevel, const char* ntsFile, const c
         {svMsg.pData, svMsg.size},
     };
 
-    while (true)
+    /* There might be a full message buffer but this thread is the logger stage, this code avoids locking by testing that case. */
+    /* TODO: if this thread is the logger stage, there is an opportunity to skip ring buffer copy and just print the thing. */
+again:
+    if (k_ThreadPoolStageI() == s->threadPoolStageI && k_RingMPSCSize(&s->rb) > 0)
     {
-        if (k_atomic_U8LoadRelaxed(&s->bDone)) return false;
-
-        if (k_RingMPSCPushV(&s->rb, aSps, K_ASIZE(aSps)))
-            break;
-
-        k_ThreadYield();
+        do k_LoggerTask(s);
+        while (k_RingMPSCSize(&s->rb) > 0);
     }
 
-    k_atomic_IntAddRelaxed(&s->nPosts, 1);
-    k_SemaphoreInc(&s->sem);
+    if (!k_RingMPSCPushV(&s->rb, aSps, K_ASIZE(aSps)))
+    {
+        k_ThreadYield();
+        goto again;
+    }
+
+    if (s->threadPoolStageI < 0 || s->threadPoolStageI >= s->pThreadPool->nThreads)
+        k_LoggerTask(s);
+    else k_ThreadPoolStageAddP(s->pThreadPool, s->threadPoolStageI, k_LoggerTask, s);
+
     return true;
 }
 

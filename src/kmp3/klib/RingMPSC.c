@@ -65,14 +65,14 @@ k_RingMPSCPushV(k_RingMPSC* s, const k_Span* pSps, ssize_t nSpans)
     }
 
     uint64_t headI;
-    uint64_t pushTailI = k_atomic_U64LoadRelaxed(&s->pushTailI);
+    uint64_t pushTailI = k_atomic_U64Load(&s->pushTailI);
 
 again:
-    headI = k_atomic_U64LoadRelaxed(&s->headI);
+    headI = k_atomic_U64Load(&s->headI);
     if (((pushTailI - headI) + totalSize + sizeof(Header)) > s->capMinus1 + 1)
         return false;
 
-    if (k_atomic_U64CASRelaxed(&s->pushTailI, &pushTailI, pushTailI + totalSize + sizeof(Header)))
+    if (k_atomic_U64CAS(&s->pushTailI, &pushTailI, pushTailI + totalSize + sizeof(Header)))
     {
         k_RingMPSCPushUnsafe(s, pushTailI, &totalSize, sizeof(K_RING_MPSC_SIZE_T));
 
@@ -97,7 +97,7 @@ again:
 k_Span
 k_RingMPSCPop(k_RingMPSC* s, k_RingMPSCPopOpts opts)
 {
-    uint64_t headI = k_atomic_U64LoadRelaxed(&s->headI);
+    uint64_t headI = k_atomic_U64Load(&s->headI);
     if (k_atomic_U64LoadAcquire(&s->tailI) == headI) return (k_Span){0};
 
     K_RING_MPSC_SIZE_T headerSize;
@@ -113,6 +113,12 @@ k_RingMPSCPop(k_RingMPSC* s, k_RingMPSCPopOpts opts)
     k_atomic_U64AddRelease(&s->headI, sizeof(Header) + headerSize);
 
     return (k_Span){opts.pDestOrNull, headerSize};
+}
+
+ssize_t
+k_RingMPSCSize(const k_RingMPSC* s)
+{
+    return k_atomic_U64Load(&s->tailI) - k_atomic_U64Load(&s->headI);
 }
 
 ssize_t

@@ -56,7 +56,7 @@ platform_alsa_MixerInit(platform_alsa_Mixer* s)
     K_CTX_LOG_DEBUG("initializing alsa");
 
     platform_alsa_MixerOpenAlsa(s);
-    k_atomic_U8StoreRelaxed(&s->atom_bRunning, true);
+    k_atomic_U8Store(&s->atom_bRunning, true);
     k_ThreadInit(&s->thrdLoop, platform_alsa_MixerLoop, s);
 
     return true;
@@ -65,10 +65,10 @@ platform_alsa_MixerInit(platform_alsa_Mixer* s)
 void
 platform_alsa_MixerDeinit(platform_alsa_Mixer* s)
 {
-    k_atomic_U8StoreRelaxed(&s->atom_bRunning, false);
+    k_atomic_U8Store(&s->atom_bRunning, false);
     platform_alsa_MixerPause(s, false); /* Sleeps in the loop() forever if paused. */
 
-    while (k_atomic_U8LoadRelaxed(&s->atom_bLoopDone) != true)
+    while (k_atomic_U8Load(&s->atom_bLoopDone) != true)
         k_CndVarSignal(&s->cndLoop);
 
     k_ThreadJoin(&s->thrdLoop);
@@ -106,11 +106,11 @@ platform_alsa_MixerPlay(platform_alsa_Mixer* s, k_StringView svPath)
 void
 platform_alsa_MixerPause(platform_alsa_Mixer* s, bool bPause)
 {
-    bool bCurr = k_atomic_U8LoadRelaxed(&s->atom_bPaused);
+    bool bCurr = k_atomic_U8Load(&s->atom_bPaused);
     if (bCurr == bPause) return;
 
     K_CTX_LOG_INFO("bPause: {b}\n", bPause);
-    k_atomic_U8StoreRelaxed(&s->atom_bPaused, bPause);
+    k_atomic_U8Store(&s->atom_bPaused, bPause);
 
     k_MutexLock(&s->mtxLoop);
 
@@ -198,7 +198,7 @@ platform_alsa_MixerLoop(void* pArg)
     bool bPaused = true;
     bool bReinit = false;
 
-    while (k_atomic_U8LoadRelaxed(&s->atom_bRunning))
+    while (k_atomic_U8Load(&s->atom_bRunning))
     {
         ssize_t nSamplesRequested = 0;
         const float vol = s->bMuted ? 0.0f : powf((float)s->volume / 100.0f, 3.0f);
@@ -211,13 +211,13 @@ platform_alsa_MixerLoop(void* pArg)
 
         k_MutexLock(&s->mtxLoop);
         {
-            while (k_atomic_U8LoadRelaxed(&s->atom_bPaused))
+            while (k_atomic_U8Load(&s->atom_bPaused))
             {
                 bPaused = true;
                 snd_pcm_drop(s->pHandle);
                 k_CndVarWait(&s->cndLoop, &s->mtxLoop);
 
-                if (!k_atomic_U8LoadRelaxed(&s->atom_bRunning))
+                if (!k_atomic_U8Load(&s->atom_bRunning))
                 {
                     k_MutexUnlock(&s->mtxLoop);
                     goto done;
@@ -258,7 +258,7 @@ platform_alsa_MixerLoop(void* pArg)
     }
 
 done:
-    k_atomic_U8StoreRelaxed(&s->atom_bLoopDone, true);
+    k_atomic_U8Store(&s->atom_bLoopDone, true);
     K_CTX_LOG_DEBUG("alsa loop done");
     k_CtxDestroyArenaForThisThread();
 

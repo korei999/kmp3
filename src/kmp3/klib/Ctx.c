@@ -21,21 +21,21 @@ k_CtxAllocGlobal(k_LoggerInitOpts loggerOpts, k_ThreadPoolInitOpts threadPoolOpt
     k_print_MapSetGlobal(pPrintMap);
     pNew->pPrintMap = pPrintMap;
 
-    if (loggerOpts.ringBufferSize > 0)
-    {
-        if (!k_LoggerInit(&pNew->logger, &pGpa->base, loggerOpts))
-        {
-            k_print_MapDealloc(&pNew->pPrintMap);
-            free(pNew);
-            return NULL;
-        }
-    }
-
     if (!k_ThreadPoolInit(&pNew->threadPool, threadPoolOpts))
     {
         k_LoggerDestroy(&pNew->logger);
         k_print_MapDealloc(&pNew->pPrintMap);
         free(pNew);
+    }
+
+    if (loggerOpts.ringBufferSize > 0)
+    {
+        if (!k_LoggerInit(&pNew->logger, &pGpa->base, loggerOpts, &pNew->threadPool))
+        {
+            k_print_MapDealloc(&pNew->pPrintMap);
+            free(pNew);
+            return NULL;
+        }
     }
 
     return k_g_pContext = pNew;

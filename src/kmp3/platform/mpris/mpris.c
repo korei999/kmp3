@@ -300,7 +300,7 @@ platform_mpris_playbackStatus(
     K_UNUSED sd_bus_error* retError
 )
 {
-    const char* s = k_atomic_U8LoadRelaxed(&app_g_pMixer->atom_bPaused) ? "Paused" : "Playing";
+    const char* s = k_atomic_U8Load(&app_g_pMixer->atom_bPaused) ? "Paused" : "Playing";
     return sd_bus_message_append_basic(reply, 's', s);
 }
 

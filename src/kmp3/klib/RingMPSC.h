@@ -32,6 +32,7 @@ static inline bool k_RingMPSCPush(k_RingMPSC* s, const void* pData, K_RING_MPSC_
 bool k_RingMPSCPushV(k_RingMPSC* s, const k_Span* pSps, ssize_t nSpans);
 k_Span k_RingMPSCPop(k_RingMPSC* s, k_RingMPSCPopOpts opts);
 static inline ssize_t k_RingMPSCCap(const k_RingMPSC* s);
+ssize_t k_RingMPSCSize(const k_RingMPSC* s);
 ssize_t k_RingMPSCHeaderSize(void);
 
 static inline bool

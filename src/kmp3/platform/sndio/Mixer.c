@@ -80,7 +80,7 @@ platform_sndio_MixerInit(platform_sndio_Mixer* s)
         return false;                                                                                                  \
     }
 
-    k_atomic_U8StoreRelaxed(&s->atom_bRunning, true);
+    k_atomic_U8Store(&s->atom_bRunning, true);
 
     _TRY(sio_setpar, s->pHdl, &s->par);
     _TRY(sio_start, s->pHdl);
@@ -95,10 +95,10 @@ platform_sndio_MixerInit(platform_sndio_Mixer* s)
 static void
 platform_sndio_MixerDeinit(platform_sndio_Mixer* s)
 {
-    k_atomic_U8StoreRelaxed(&s->atom_bRunning, false);
+    k_atomic_U8Store(&s->atom_bRunning, false);
     platform_sndio_MixerPause(s, false); /* Sleeps in the loop() forever if paused. */
 
-    while (!k_atomic_U8LoadRelaxed(&s->atom_bLoopDone))
+    while (!k_atomic_U8Load(&s->atom_bLoopDone))
         k_CndVarSignal(&s->cndLoop);
 
     k_ThreadJoin(&s->thrdLoop);
@@ -135,10 +135,10 @@ platform_sndio_MixerPlay(platform_sndio_Mixer* s, k_StringView svPath)
 static void
 platform_sndio_MixerPause(platform_sndio_Mixer* s, bool bPause)
 {
-    bool bCurr = k_atomic_U8LoadRelaxed(&s->atom_bPaused);
+    bool bCurr = k_atomic_U8Load(&s->atom_bPaused);
     if (bCurr == bPause) return;
 
-    k_atomic_U8StoreRelaxed(&s->atom_bPaused, bPause);
+    k_atomic_U8Store(&s->atom_bPaused, bPause);
 
     k_MutexLock(&s->mtxLoop);
 
@@ -202,7 +202,7 @@ platform_sndio_MixerLoop(void* pArg)
     /* sndio doesn't support float pcm. */
     int16_t* pRenderBuffer = calloc(1, K_ASIZE(audio_g_aDrainBuffer));
 
-    while (k_atomic_U8LoadRelaxed(&s->atom_bRunning))
+    while (k_atomic_U8Load(&s->atom_bRunning))
     {
         const float vol = s->bMuted ? 0.0f : powf(s->volume / 100.0f, 3.0f);
 
@@ -221,11 +221,11 @@ platform_sndio_MixerLoop(void* pArg)
 
         {
             k_MutexLock(&s->mtxLoop);
-            while (k_atomic_U8LoadRelaxed(&s->atom_bPaused))
+            while (k_atomic_U8Load(&s->atom_bPaused))
             {
                 k_CndVarWait(&s->cndLoop, &s->mtxLoop);
 
-                if (!k_atomic_U8LoadRelaxed(&s->atom_bRunning))
+                if (!k_atomic_U8Load(&s->atom_bRunning))
                 {
                     k_MutexUnlock(&s->mtxLoop);
                     goto done;
@@ -238,7 +238,7 @@ platform_sndio_MixerLoop(void* pArg)
     }
 
 done:
-    k_atomic_U8StoreRelaxed(&s->atom_bLoopDone, true);
+    k_atomic_U8Store(&s->atom_bLoopDone, true);
     free(pRenderBuffer);
     K_CTX_LOG_DEBUG("loop done");
 

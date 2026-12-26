@@ -528,7 +528,7 @@ WindowDrawTimeSlider(Window* s)
 
     /* play/pause indicator */
     {
-        const bool bPaused = k_atomic_U8LoadRelaxed(&pMix->atom_bPaused);
+        const bool bPaused = k_atomic_U8Load(&pMix->atom_bPaused);
         const k_StringView svIndicator = bPaused ? K_SV("I>") : K_SV("II");
 
 #define STYLE(style) TEXT_BUFF_STYLE_##style

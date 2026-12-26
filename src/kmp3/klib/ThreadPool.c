@@ -23,6 +23,12 @@ static K_THREAD_LOCAL uint8_t* stl_pBuffer;
 
 typedef uint64_t k_ThreadPool_Header;
 
+struct k_ThreadPoolThreadCtx
+{
+    k_QueueMPMC q;
+    _Alignas(K_CACHE_SIZE) k_Semaphore sem;
+};
+
 ssize_t
 k_logicalCoreCount(void)
 {
@@ -61,10 +67,8 @@ k_optimalThreadCount(void)
 }
 
 static void
-k_ThreadPoolExecTask(k_ThreadPool* s, void* p)
+k_ThreadPoolExecLocalTask(k_ThreadPool* s, void* p)
 {
-    k_atomic_IntSubRelaxed(&s->nTasks, 1);
-
     const uint64_t payload = *(uint64_t*)p;
     k_ThreadPoolTaskPfn pfn = (k_ThreadPoolTaskPfn)(payload >> K_THREAD_POOL_PFN_SHIFT);
 
@@ -80,7 +84,14 @@ k_ThreadPoolExecTask(k_ThreadPool* s, void* p)
 
     if (pFut) k_FutureSignal(pFut);
 
-    k_atomic_IntSubRelaxed(&s->nTasksActive, 1);
+    k_atomic_IntSub(&s->nTasksActive, 1);
+}
+
+static void
+k_ThreadPoolExecTask(k_ThreadPool* s, void* p)
+{
+    k_atomic_IntSub(&s->nTasks, 1);
+    k_ThreadPoolExecLocalTask(s, p);
 }
 
 static void
@@ -100,7 +111,7 @@ k_ThreadPoolStealTasks(k_ThreadPool* s)
 void
 k_FutureWait(k_Future* s)
 {
-    if (k_atomic_U8LoadRelaxed(&s->bDone))
+    if (k_atomic_U8Load(&s->bDone))
         return;
 
     uint8_t* pBuffer = stl_pBuffer;
@@ -112,11 +123,11 @@ k_FutureWait(k_Future* s)
 
         k_ThreadPoolExecTask(s->pThreadPool, pBuffer);
 
-        if (k_atomic_U8LoadRelaxed(&s->bDone))
+        if (k_atomic_U8Load(&s->bDone))
             return;
     }
 
-    while (!k_atomic_U8LoadRelaxed(&s->bDone))
+    while (!k_atomic_U8Load(&s->bDone))
         k_ThreadYield();
 }
 
@@ -131,10 +142,11 @@ k_TheadPoolLoop(void* pUser)
 
     if (s->pfnLoopStart) s->pfnLoopStart(s->pLoopStartArg);
 
-    stl_threadI = k_atomic_IntAddRelaxed(&s->idCounter, 1);
+    stl_threadI = k_atomic_IntAdd(&s->idCounter, 1);
     stl_pBuffer = calloc(1, s->memberSize);
 
     uint8_t* pBuffer = stl_pBuffer;
+    k_ThreadPoolThreadCtx* pTCtx = s->pLocalCtxs + (stl_threadI - 1);
 
     while (true)
     {
@@ -148,8 +160,11 @@ k_TheadPoolLoop(void* pUser)
         }
         else
         {
-            if (nTasks <= 0 && k_atomic_IntLoadRelaxed(&s->bDone)) break;
-            k_SemaphoreDec(&s->sem);
+            while (k_QueueMPMCPop(&pTCtx->q, pBuffer, s->memberSize))
+                k_ThreadPoolExecLocalTask(s, pBuffer);
+
+            if (nTasks <= 0 && k_atomic_IntLoad(&s->bDone)) break;
+            k_SemaphoreDec(&pTCtx->sem);
         }
     }
 
@@ -167,7 +182,7 @@ fail:
 static bool
 k_ThreadPoolStart(k_ThreadPool* s)
 {
-    k_atomic_IntAddRelaxed(&s->idCounter, 1);
+    k_atomic_IntAdd(&s->idCounter, 1);
     for (ssize_t i = 0; i < s->nThreads; ++i)
         if (!k_ThreadInit(&s->pThreads[i], k_TheadPoolLoop, s))
             goto fail;
@@ -179,7 +194,7 @@ k_ThreadPoolStart(k_ThreadPool* s)
 
     s->bStarted = true;
 
-    while (k_atomic_IntLoadRelaxed(&s->idCounter) <= s->nThreads)
+    while (k_atomic_IntLoad(&s->idCounter) <= s->nThreads)
         k_ThreadYield();
 
     return true;
@@ -205,7 +220,23 @@ k_ThreadPoolInit(k_ThreadPool* s, k_ThreadPoolInitOpts opts)
             .slotSize = memberSize,
             .cap = opts.queueCap <= 0 ? K_THREAD_POOL_DEFAULT_QUEUE_CAP : opts.queueCap,
         })) goto fail2;
-        if (!k_SemaphoreInit(&s->sem, 0)) goto fail1;
+
+        k_ThreadPoolThreadCtx* pCtxs = K_IZALLOC_T(&pGpa->base, k_ThreadPoolThreadCtx, opts.nThreads);
+        if (!pCtxs) goto fail1;
+        s->pLocalCtxs = pCtxs;
+        for (ssize_t i = 0; i < opts.nThreads; ++i)
+        {
+            k_ThreadPoolThreadCtx* pCtx = s->pLocalCtxs + i;
+            bool bSuccess = false;
+            bSuccess = k_QueueMPMCInit(&pCtx->q, &pGpa->base,
+                (k_QueueMPMCInitOpts){
+                    .cap = opts.queueCap <= 0 ? K_THREAD_POOL_DEFAULT_QUEUE_CAP : opts.queueCap,
+                    .slotSize = memberSize,
+                }
+            );
+            bSuccess = k_SemaphoreInit(&pCtx->sem, 0);
+            if (!bSuccess) goto fail0;
+        }
     }
 
     s->pThreads = pNewThreads;
@@ -221,7 +252,13 @@ k_ThreadPoolInit(k_ThreadPool* s, k_ThreadPoolInitOpts opts)
     return true;
 
 fail0:
-    k_SemaphoreDestroy(&s->sem);
+    for (ssize_t i = 0; i < opts.nThreads; ++i)
+    {
+        k_ThreadPoolThreadCtx* pCtx = s->pLocalCtxs + i;
+        k_QueueMPMCDestroy(&pCtx->q, &pGpa->base);
+        k_SemaphoreDestroy(&pCtx->sem);
+    }
+    k_IAllocatorFree(&pGpa->base, s->pLocalCtxs);
 fail1:
     k_QueueMPMCDestroy(&s->qTasks, &pGpa->base);
 fail2:
@@ -239,7 +276,8 @@ k_ThreadPoolDestroy(k_ThreadPool* s)
         k_ThreadPoolWait(s);
 
         k_atomic_IntStoreRelease(&s->bDone, true);
-        k_SemaphoreIncN(&s->sem, s->nThreads);
+        for (ssize_t i = 0; i < s->nThreads; ++i)
+            k_SemaphoreIncN(&s->pLocalCtxs[i].sem, 1);
 
         for (ssize_t i = 0; i < s->nThreads; ++i)
             k_ThreadJoin(&s->pThreads[i]);
@@ -248,7 +286,13 @@ k_ThreadPoolDestroy(k_ThreadPool* s)
 
         k_IAllocatorFree(&pGpa->base, s->pThreads);
         k_QueueMPMCDestroy(&s->qTasks, &pGpa->base);
-        k_SemaphoreDestroy(&s->sem);
+
+        for (ssize_t i = 0; i < s->nThreads; ++i)
+        {
+            k_QueueMPMCDestroy(&s->pLocalCtxs[i].q, &pGpa->base);
+            k_SemaphoreDestroy(&s->pLocalCtxs[i].sem);
+        }
+        k_IAllocatorFree(&pGpa->base, s->pLocalCtxs);
     }
 
     k_ArenaDestroy(&stl_arena);
@@ -268,7 +312,7 @@ k_ThreadPoolWait(k_ThreadPool* s)
     if (s->nThreads <= 0) return;
     k_ThreadPoolStealTasks(s);
 
-    while (k_atomic_IntLoadRelaxed(&s->nTasksActive) > 0)
+    while (k_atomic_IntLoad(&s->nTasksActive) > 0)
         k_ThreadYield();
 }
 
@@ -293,11 +337,19 @@ k_ThreadPoolBuffer(void)
 }
 
 static void
-addEpilogue(k_ThreadPool* s)
+k_ThreadPoolAddEpilogue(k_ThreadPool* s)
 {
-    k_atomic_IntAddRelaxed(&s->nTasksActive, 1);
-    k_atomic_IntAddRelease(&s->nTasks, 1);
-    k_SemaphoreInc(&s->sem);
+    k_atomic_IntAdd(&s->nTasksActive, 1);
+    k_atomic_IntAdd(&s->nTasks, 1);
+    uint64_t i = k_atomic_U64AddRelease(&s->roundRobin, 1) % s->nThreads;
+    k_SemaphoreInc(&s->pLocalCtxs[i].sem);
+}
+
+static void
+k_ThreadPoolAddLocalEpilogue(k_ThreadPool* s, k_ThreadPoolThreadCtx* pTCtx)
+{
+    k_atomic_IntAddRelease(&s->nTasksActive, 1);
+    k_SemaphoreInc(&pTCtx->sem);
 }
 
 void
@@ -311,7 +363,7 @@ k_ThreadPoolAdd(k_ThreadPool* s, k_ThreadPoolTaskPfn pfn, void* pArg, ssize_t ar
     };
     while (!k_QueueMPMCPushV(&s->qTasks, aSps, K_ASIZE(aSps)))
         ;
-    addEpilogue(s);
+    k_ThreadPoolAddEpilogue(s);
 }
 
 void
@@ -327,7 +379,7 @@ k_ThreadPoolAddFuture(k_ThreadPool* s, k_Future* pFut, k_ThreadPoolTaskPfn pfn, 
     };
     while (!k_QueueMPMCPushV(&s->qTasks, aSps, K_ASIZE(aSps)))
         ;
-    addEpilogue(s);
+    k_ThreadPoolAddEpilogue(s);
 }
 
 void
@@ -339,7 +391,7 @@ k_ThreadPoolAddPFuture(k_ThreadPool* s, k_Future* pFut, k_ThreadPoolTaskPfn pfn,
     void* aPayload[] = {(void*)header, pFut, pArg};
     while (!k_QueueMPMCPush(&s->qTasks, aPayload, sizeof(aPayload)))
         ;
-    addEpilogue(s);
+    k_ThreadPoolAddEpilogue(s);
 }
 
 void
@@ -350,7 +402,66 @@ k_ThreadPoolAddP(k_ThreadPool* s, k_ThreadPoolTaskPfn pfn, void* pArg)
 
     while (!k_QueueMPMCPush(&s->qTasks, aPayload, sizeof(aPayload)))
         ;
-    addEpilogue(s);
+    k_ThreadPoolAddEpilogue(s);
+}
+
+void
+k_ThreadPoolStageAdd(k_ThreadPool* s, int stageI, k_ThreadPoolTaskPfn pfn, void* pArg, ssize_t argSize)
+{
+    assert(stageI >= 0 && stageI < s->nThreads);
+
+    k_ThreadPool_Header header = (uint64_t)pfn << K_THREAD_POOL_PFN_SHIFT;
+
+    const k_Span aSps[] = {
+        {&header, sizeof(header)},
+        {pArg, argSize},
+    };
+    while (!k_QueueMPMCPushV(&s->pLocalCtxs[stageI].q, aSps, K_ASIZE(aSps)))
+        ;
+    k_ThreadPoolAddLocalEpilogue(s, s->pLocalCtxs + stageI);
+}
+
+void
+k_ThreadPoolStageAddFuture(k_ThreadPool* s, int stageI, k_Future* pFut, k_ThreadPoolTaskPfn pfn, void* pArg, ssize_t argSize)
+{
+    assert(pFut->pThreadPool == s && "use k_FutureCreate()");
+    assert(stageI >= 0 && stageI < s->nThreads);
+
+    k_ThreadPool_Header header = ((uint64_t)pfn << K_THREAD_POOL_PFN_SHIFT) | K_THREAD_POOL_FUTURE_BIT;
+    void* aPayload[] = {(void*)header, pFut};
+    const k_Span aSps[] = {
+        {aPayload, sizeof(aPayload)},
+        {pArg, argSize},
+    };
+    while (!k_QueueMPMCPushV(&s->pLocalCtxs[stageI].q, aSps, K_ASIZE(aSps)))
+        ;
+    k_ThreadPoolAddLocalEpilogue(s, s->pLocalCtxs + stageI);
+}
+
+void
+k_ThreadPoolStageAddPFuture(k_ThreadPool* s, int stageI, k_Future* pFut, k_ThreadPoolTaskPfn pfn, void* pArg)
+{
+    assert(pFut->pThreadPool == s && "use k_FutureCreate()");
+    assert(stageI >= 0 && stageI < s->nThreads);
+
+    k_ThreadPool_Header header = ((uint64_t)pfn << K_THREAD_POOL_PFN_SHIFT) | K_THREAD_POOL_FUTURE_BIT | K_THREAD_POOL_PTR_BIT;
+    void* aPayload[] = {(void*)header, pFut, pArg};
+    while (!k_QueueMPMCPush(&s->pLocalCtxs[stageI].q, aPayload, sizeof(aPayload)))
+        ;
+    k_ThreadPoolAddLocalEpilogue(s, s->pLocalCtxs + stageI);
+}
+
+void
+k_ThreadPoolStageAddP(k_ThreadPool* s, int stageI, k_ThreadPoolTaskPfn pfn, void* pArg)
+{
+    assert(stageI >= 0 && stageI < s->nThreads);
+
+    k_ThreadPool_Header header = ((uint64_t)pfn << K_THREAD_POOL_PFN_SHIFT) | K_THREAD_POOL_PTR_BIT;
+    void* aPayload[2] = {(void*)header, pArg};
+
+    while (!k_QueueMPMCPush(&s->pLocalCtxs[stageI].q, aPayload, sizeof(aPayload)))
+        ;
+    k_ThreadPoolAddLocalEpilogue(s, s->pLocalCtxs + stageI);
 }
 
 #ifdef __GNUC__

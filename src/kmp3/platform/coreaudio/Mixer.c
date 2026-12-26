@@ -110,7 +110,7 @@ platform_coreaudio_MixerInit(platform_coreaudio_Mixer* s)
     );
 
     AudioUnitInitialize(s->unit);
-    k_atomic_U8StoreRelaxed(&s->atom_bPaused, true);
+    k_atomic_U8Store(&s->atom_bPaused, true);
 
     return true;
 }
@@ -145,10 +145,10 @@ platform_coreaudio_MixerPlay(platform_coreaudio_Mixer* s, k_StringView svPath)
 static void
 platform_coreaudio_MixerPause(platform_coreaudio_Mixer* s, bool bPause)
 {
-    bool bCurr = k_atomic_U8LoadRelaxed(&s->atom_bPaused);;
+    bool bCurr = k_atomic_U8Load(&s->atom_bPaused);;
     if (bCurr == bPause) return;
 
-    k_atomic_U8StoreRelaxed(&s->atom_bPaused, bPause);
+    k_atomic_U8Store(&s->atom_bPaused, bPause);
 
     if (bPause) AudioOutputUnitStop(s->unit);
     else AudioOutputUnitStart(s->unit);

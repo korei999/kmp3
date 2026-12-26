@@ -563,13 +563,13 @@ k_TicketMutexCreate(void)
 static inline void
 k_TicketMutexLock(k_TicketMutex* s)
 {
-    uint64_t ticket = k_atomic_U64AddRelaxed(&s->ticketId, 1);
-    while (ticket != k_atomic_U64LoadRelaxed(&s->servingId))
+    uint64_t ticket = k_atomic_U64Add(&s->ticketId, 1);
+    while (ticket != k_atomic_U64Load(&s->servingId))
         ;
 }
 
 static inline void
 k_TicketMutexUnlock(k_TicketMutex* s)
 {
-    k_atomic_U64AddRelaxed(&s->servingId, 1);
+    k_atomic_U64Add(&s->servingId, 1);
 }

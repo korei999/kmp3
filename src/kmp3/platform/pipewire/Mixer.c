@@ -181,7 +181,7 @@ PW(MixerPlay)(PW(Mixer)* s, k_StringView svPath)
 static void
 PW(MixerPause)(PW(Mixer)* s, bool bPause)
 {
-    k_atomic_U8StoreRelaxed(&s->atom_bPaused, bPause);
+    k_atomic_U8Store(&s->atom_bPaused, bPause);
 
     pw_thread_loop_lock(s->pThrdLoop);
     pw_stream_set_active(s->pStream, !bPause);
@@ -218,7 +218,7 @@ PW(MixerChangeSampleRate)(PW(Mixer)* s, uint64_t sampleRate, bool bSave)
 
         /* update won't apply without this */
         {
-            bool bPaused = k_atomic_U8LoadRelaxed(&s->atom_bPaused);
+            bool bPaused = k_atomic_U8Load(&s->atom_bPaused);
             pw_stream_set_active(s->pStream, bPaused);
             pw_stream_set_active(s->pStream, !bPaused);
         }
@@ -253,7 +253,7 @@ PW(MixerSetNChannels)(PW(Mixer)* s, uint32_t nChannels)
 
         /* won't apply without this */
         {
-            bool bPaused = k_atomic_U8LoadRelaxed(&s->atom_bPaused);
+            bool bPaused = k_atomic_U8Load(&s->atom_bPaused);
             pw_stream_set_active(s->pStream, bPaused);
             pw_stream_set_active(s->pStream, !bPaused);
         }
@@ -266,10 +266,10 @@ PW(MixerOnProcessCB)(void* pArg)
 {
     PW(Mixer)* s = pArg;
 
-    if (!k_atomic_U8LoadRelaxed(&s->atom_bArena))
+    if (!k_atomic_U8Load(&s->atom_bArena))
     {
         k_CtxInitArenaForThisThread(K_SIZE_1K * 8);
-        k_atomic_U8StoreRelaxed(&s->atom_bArena, true);
+        k_atomic_U8Store(&s->atom_bArena, true);
     }
 
     struct pw_buffer* pPwBuffer = pw_stream_dequeue_buffer(s->pStream);

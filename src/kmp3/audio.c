@@ -28,7 +28,7 @@ audio_RingBufferInit(audio_RingBuffer* s, ssize_t capacityPowOf2)
 void
 audio_RingBufferDestroy(audio_RingBuffer* s)
 {
-    while (!k_atomic_U8LoadRelaxed(&s->atom_bLoopDone))
+    while (!k_atomic_U8Load(&s->atom_bLoopDone))
         k_CndVarSignal(&s->cnd);
 
     k_ThreadJoin(&s->thrd);
@@ -158,7 +158,7 @@ audio_refillRingBufferThreadTask(void* pArg)
         audio_IMixerFillRingBuffer(s);
     }
 
-    k_atomic_U8StoreRelaxed(&s->ring.atom_bLoopDone, true);
+    k_atomic_U8Store(&s->ring.atom_bLoopDone, true);
     K_CTX_LOG_DEBUG("refill loop done");
     k_CtxDestroyArenaForThisThread();
     return (K_THREAD_RESULT){0};
@@ -169,7 +169,7 @@ audio_IMixerFillRingBuffer(audio_IMixer* s)
 {
     K_MUTEX_LOCK_SCOPE(&app_g_decoder.mtx)
     {
-        if (!k_atomic_U8LoadRelaxed(&s->atom_bDecodes))
+        if (!k_atomic_U8Load(&s->atom_bDecodes))
             continue;
 
         ssize_t nSamplesWritten = 0;
@@ -187,7 +187,7 @@ audio_IMixerFillRingBuffer(audio_IMixer* s)
             audio_IMixerPause(s, true);
             ffmpeg_DecoderClose(&app_g_decoder);
             audio_RingBufferClear(&s->ring);
-            k_atomic_U8StoreRelaxed(&s->atom_bDecodes, false);
+            k_atomic_U8Store(&s->atom_bDecodes, false);
             k_atomic_U8StoreRelease(&s->atom_bSongEnd, true);
         }
     }
@@ -201,7 +201,7 @@ audio_IMixerPlayFinal(audio_IMixer* s, k_StringView svPath)
     bool bRet = true;
     FFMPEG_ERROR err;
 
-    if (k_atomic_U8LoadRelaxed(&s->atom_bDecodes))
+    if (k_atomic_U8Load(&s->atom_bDecodes))
         ffmpeg_DecoderClose(&app_g_decoder);
 
     audio_RingBufferClear(&s->ring);
@@ -214,7 +214,7 @@ audio_IMixerPlayFinal(audio_IMixer* s, k_StringView svPath)
     }
 
     s->nTotalSamples = ffmpeg_DecoderGetTotalSamplesCount(&app_g_decoder);
-    k_atomic_U8StoreRelaxed(&s->atom_bDecodes, true);
+    k_atomic_U8Store(&s->atom_bDecodes, true);
     k_CndVarSignal(&s->ring.cnd);
 
 done:
@@ -350,7 +350,7 @@ audio_IMixerSeekMS(audio_IMixer* s, double ms)
 {
     K_MUTEX_LOCK_SCOPE(&app_g_decoder.mtx)
     {
-        if (!k_atomic_U8LoadRelaxed(&s->atom_bDecodes))
+        if (!k_atomic_U8Load(&s->atom_bDecodes))
             continue;
 
         const double totalMS = ffmpeg_DecoderGetTotalMS(&app_g_decoder);

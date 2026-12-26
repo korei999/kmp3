@@ -26,7 +26,7 @@ k_RingSPSCDestroy(k_RingSPSC* s, k_IAllocator* pAlloc)
 bool
 k_RingSPSCPush(k_RingSPSC* s, const uint8_t* p, ssize_t size, ssize_t* pSizeOrNull)
 {
-    const uint64_t tailI = k_atomic_U64LoadRelaxed(&s->atomTailI);
+    const uint64_t tailI = k_atomic_U64Load(&s->atomTailI);
     const uint64_t headI = k_atomic_U64LoadAcquire(&s->atomHeadI);
     const uint64_t availableSize = s->capMinusOne - (tailI - headI); /* Leave 1 to avoid overlapping tail with head on full queue. */
 
@@ -51,7 +51,7 @@ k_RingSPSCPush(k_RingSPSC* s, const uint8_t* p, ssize_t size, ssize_t* pSizeOrNu
 ssize_t
 k_RingSPSCPop(k_RingSPSC* s, uint8_t* pFill, ssize_t fillBuffSize)
 {
-    const uint64_t tailI = k_atomic_U64LoadRelaxed(&s->atomTailI);
+    const uint64_t tailI = k_atomic_U64Load(&s->atomTailI);
     const uint64_t headI = k_atomic_U64LoadAcquire(&s->atomHeadI);
     const uint64_t ringSize = tailI - headI;
 
@@ -73,7 +73,7 @@ k_RingSPSCPop(k_RingSPSC* s, uint8_t* pFill, ssize_t fillBuffSize)
 ssize_t
 k_RingSPSCSize(k_RingSPSC* s)
 {
-    return k_atomic_U64LoadRelaxed(&s->atomTailI) - k_atomic_U64LoadRelaxed(&s->atomHeadI);
+    return k_atomic_U64Load(&s->atomTailI) - k_atomic_U64Load(&s->atomHeadI);
 }
 
 ssize_t
@@ -85,7 +85,7 @@ k_RingSPSCCap(k_RingSPSC* s)
 void
 k_RingSPSCClear(k_RingSPSC* s)
 {
-    const uint64_t tailI = k_atomic_U64LoadRelaxed(&s->atomTailI);
+    const uint64_t tailI = k_atomic_U64Load(&s->atomTailI);
     const uint64_t headI = k_atomic_U64LoadAcquire(&s->atomHeadI);
     const uint64_t ringSize = tailI - headI;
 
