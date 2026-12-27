@@ -160,7 +160,7 @@ fi
 
 if [ "$LOGS" -ge 0 ] && [ "$LOGS" -le 4 ]; then
     DEFS="${DEFS} -DK_CTX_LOG_LEVEL=$LOGS"
-    echo "setting compile time log level to $LOGS"
+    echo "setting compile time log level to $LOGS [0, 1, 2, 3, 4] (none, errors, warnings, info, debug)"
 fi
 
 OPTS=""
