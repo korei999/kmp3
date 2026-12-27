@@ -23,10 +23,6 @@
 - `[` / `]` playback speed shifting fun. `\` Set original speed back.
 - `i` / `I` increase/decrease image size. `o` Set default size.
 
-### Install
-On archlinux use aur package: `yay -S kmp3-git`.\
-Or build from source using instructions below.
-
 ### Dependencies
 C compiler: `clang >= 16.0` or `gcc >= 12`.\
 Main packages: `libavformat libavcodec libavutil libswresample`.\
@@ -35,7 +31,18 @@ For mpris support: `libsystemd` or `basu`.\
 For image support: `chafa glib-2.0 libswscale`.
 
 ### Build
+Run `./build.sh'`\.
+Read the script to see available options.
+
+### Install
+On archlinux use aur package: `yay -S kmp3-git`.\
+
+Otherwise run:
 ```
-./build.sh
+sudo ./build.sh release strip install
 ```
-Then put `kmp3` anywhere to your $PATH.
+
+### Install
+```
+sudo ./build.sh uninstall
+```

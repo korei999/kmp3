@@ -8,7 +8,8 @@ PROJECT_VERSION_MAJOR=2
 PROJECT_VERSION_MINOR=0
 
 CFLAGS=" -std=c11"
-CFLAGS="${CFLAGS} -fno-strict-aliasing -fms-extensions -Werror=vla"
+CFLAGS="${CFLAGS} -fno-strict-aliasing -fms-extensions"
+CFLAGS="${CFLAGS} -Werror=vla"
 CFLAGS="${CFLAGS} -Wall -Wpedantic"
 LDFLAGS=" -lm"
 
@@ -33,6 +34,8 @@ LOGS=0
 DEBUG_SYMBOLS=0
 BEAR=0
 STRIP=0
+INSTALL=0
+UNINSTALL=0
 
 SSE4_2=0
 AVX2=0
@@ -51,17 +54,8 @@ if ! isInstalled pkg-config; then
     exit 1
 fi
 
-if ! [ "${CC+x}" ]; then
-    if isInstalled clang; then
-        CC="clang"
-        echo "using clang compiler"
-    elif isInstalled gcc; then
-        CC="gcc"
-        echo "using gcc compiler"
-    else
-        echo "no C compiler found (gcc/clang)"
-        exit 1
-    fi
+if ! [ "${INSTALL_PATH+x}" ]; then
+    INSTALL_PATH="/usr/local/bin"
 fi
 
 if [ "$(uname -s)" = "Darwin" ]; then COREAUDIO=1; fi
@@ -96,8 +90,30 @@ for arg in "$@"; do
     elif [ "$arg" = "logs3" ]; then LOGS=3
     elif [ "$arg" = "logs4" ]; then LOGS=4
     elif [ "$arg" = "strip" ]; then STRIP=1
+    elif [ "$arg" = "install" ]; then INSTALL=1
+    elif [ "$arg" = "uninstall" ]; then UNINSTALL=1
     fi
 done
+
+if [ "$UNINSTALL" -eq 1 ]; then
+    set -x
+    rm "$INSTALL_PATH/kmp3"
+    set +x
+    exit 0
+fi
+
+if ! [ "${CC+x}" ]; then
+    if isInstalled clang; then
+        CC="clang"
+        echo "using clang compiler"
+    elif isInstalled gcc; then
+        CC="gcc"
+        echo "using gcc compiler"
+    else
+        echo "no C compiler found (gcc/clang)"
+        exit 1
+    fi
+fi
 
 if [ "$MODE" = "release" ]; then
     CFLAGS="${CFLAGS} -O3"
@@ -287,3 +303,9 @@ compile()
 }
 
 compile
+
+if [ "$INSTALL" -eq 1 ]; then
+    set -x
+    install -Dm755 kmp3 "$INSTALL_PATH/kmp3"
+    set +x
+fi
