@@ -35,9 +35,6 @@ Run `./build.sh`.\
 Read the script to see available options.
 
 ### Install
-On archlinux use aur package: `yay -S kmp3-git`.
-
-Otherwise run:
 ```
 sudo ./build.sh release strip install
 ```
