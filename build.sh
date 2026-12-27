@@ -136,14 +136,18 @@ if [ "$USER_KEYBINDS" -eq 1 ]; then
     echo "adding user keybinds"
 fi
 
-if [ "$CC" = "clang" ]; then
-    compilerVersion=$("$CC" --version | sed -n 's/.*clang version \([0-9]*\).*/\1/p' | head -n 1)
-    if [ -n "$compilerVersion" ] && [ "$compilerVersion" -gt 21 ]; then
-        CFLAGS="${CFLAGS} -fcolor-diagnostics -Wno-c2y-extensions"
-    fi
+case "$CC" in
+    "clang"*)
+        compilerVersion=$("$CC" --version | sed -n 's/.*clang version \([0-9]*\).*/\1/p' | head -n 1)
+        if [ -n "$compilerVersion" ] && [ "$compilerVersion" -gt 21 ]; then
+            CFLAGS="${CFLAGS} -fcolor-diagnostics -Wno-c2y-extensions"
+        fi
 
-    CFLAGS="${CFLAGS} -Wno-microsoft-anon-tag"
-fi
+        CFLAGS="${CFLAGS} -Wno-microsoft-anon-tag"
+        ;;
+    *)
+        ;;
+esac
 
 if [ "$SSE4_2" -eq 1 ]; then
     CFLAGS="${CFLAGS} -msse4.2"
