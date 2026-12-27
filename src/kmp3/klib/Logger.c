@@ -117,7 +117,6 @@ k_LoggerPushMsg(k_Logger* s, K_LOGGER_LEVEL eLevel, const char* ntsFile, const c
     };
 
     /* There might be a full message buffer but this thread is the logger stage, this code avoids locking by testing that case. */
-    /* TODO: if this thread is the logger stage, there is an opportunity to skip ring buffer copy and just print the thing. */
 again:
     if (k_ThreadPoolStageI() == s->threadPoolStageI && k_RingMPSCSize(&s->rb) > 0)
     {
@@ -125,6 +124,7 @@ again:
         while (k_RingMPSCSize(&s->rb) > 0);
     }
 
+    /* TODO: if this thread is the logger stage, there is an opportunity to skip ring buffer copy and just print the thing. */
     if (!k_RingMPSCPushV(&s->rb, aSps, K_ASIZE(aSps)))
     {
         k_ThreadYield();

@@ -73,7 +73,7 @@ typedef struct k_Logger
 
 typedef struct k_LoggerInitOpts
 {
-    int threadPoolStageI; /* If :ut of bounds, the caller will print the message itself. */
+    int threadPoolStageI; /* If out of bounds, the caller will print the message itself. */
     k_LoggerFormatHeaderPfn pfnFormat; /* k_LoggerDefaultFormatter if null. */
     void* pFormatArg;
     k_LoggerSinkPfn pfnSink; /* k_LoggerDefaultSink if null. */
