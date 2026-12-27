@@ -42,7 +42,7 @@ Otherwise run:
 sudo ./build.sh release strip install
 ```
 
-### Install
+### Uninstall
 ```
 sudo ./build.sh uninstall
 ```
