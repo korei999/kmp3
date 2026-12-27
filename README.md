@@ -31,7 +31,7 @@ For mpris support: `libsystemd` or `basu`.\
 For image support: `chafa glib-2.0 libswscale`.
 
 ### Build
-Run `./build.sh'`\.
+Run `./build.sh`\.
 Read the script to see available options.
 
 ### Install
