@@ -388,9 +388,16 @@ execFormatter(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, const k_StringVi
         }
         else
         {
-            if (pFmtArgs->arraySize >= 0 && pFmtArgs->memberSize > 0)
+            /* Allow printing empty arrays. */
+            if (pFmtArgs->arraySize >= 0)
+            {
+                pFmtArgs->memberSize = K_MAX(pFmtArgs->memberSize, 0);
                 nWritten = execArrayFormatter(pCtx, pFmtArgs, mapRes.pBucket->value, pArgs);
-            else nWritten = mapRes.pBucket->value(pCtx, pFmtArgs, va_arg(*pArgs, void*));
+            }
+            else
+            {
+                nWritten = mapRes.pBucket->value(pCtx, pFmtArgs, va_arg(*pArgs, void*));
+            }
         }
     }
     else
