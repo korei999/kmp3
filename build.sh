@@ -54,7 +54,7 @@ if ! isInstalled pkg-config; then
     exit 1
 fi
 
-if ! [ "${INSTALL_PATH+x}" ]; then INSTALL_PATH="/usr/local/bin" fi
+if ! [ "${INSTALL_PATH+x}" ]; then INSTALL_PATH="/usr/local/bin"; fi
 if [ "$(uname -s)" = "Darwin" ]; then COREAUDIO=1; fi
 if [ "$(uname -s)" = "OpenBSD" ]; then SNDIO=1; fi
 if isInstalled bear; then BEAR=1; fi
