@@ -58,6 +58,9 @@ k_CtxDestroyArenaForThisThread(void)
 void
 k_CtxDestroyGlobal(void)
 {
+    /* Let all the things including logger messages to complete. */
+    k_ThreadPoolWait(&k_g_pContext->threadPool);
+
     k_LoggerDestroy(&k_g_pContext->logger);
     k_ThreadPoolDestroy(&k_g_pContext->threadPool);
     k_print_MapDealloc(&k_g_pContext->pPrintMap);

@@ -30,14 +30,14 @@ k_RingSPSCPush(k_RingSPSC* s, const uint8_t* p, ssize_t size, ssize_t* pSizeOrNu
     const uint64_t headI = k_atomic_U64LoadAcquire(&s->atomHeadI);
     const uint64_t availableSize = s->capMinusOne - (tailI - headI); /* Leave 1 to avoid overlapping tail with head on full queue. */
 
-    if (availableSize < size)
+    if ((ssize_t)availableSize < size)
     {
         if (pSizeOrNull) *pSizeOrNull = availableSize;
         return false;
     }
 
     const uint64_t realTailI = tailI & s->capMinusOne;
-    const uint64_t nUntilEnd = K_MIN((s->capMinusOne + 1) - realTailI, size);
+    const uint64_t nUntilEnd = K_MIN((ssize_t)(s->capMinusOne + 1) - (ssize_t)realTailI, size);
     memcpy(s->pData + realTailI, p, nUntilEnd);
     memcpy(s->pData, p + nUntilEnd, size - nUntilEnd);
 
@@ -57,10 +57,10 @@ k_RingSPSCPop(k_RingSPSC* s, uint8_t* pFill, ssize_t fillBuffSize)
 
     if (ringSize == 0) return 0;
 
-    fillBuffSize = K_MIN(fillBuffSize, ringSize);
+    fillBuffSize = K_MIN(fillBuffSize, (ssize_t)ringSize);
 
     const uint64_t realHeadI = headI & s->capMinusOne;
-    const uint64_t nUntilEnd = K_MIN((s->capMinusOne + 1) - realHeadI, fillBuffSize);
+    const uint64_t nUntilEnd = K_MIN((ssize_t)(s->capMinusOne + 1) - (ssize_t)realHeadI, fillBuffSize);
     memcpy(pFill, s->pData + realHeadI, nUntilEnd);
     memcpy(pFill + nUntilEnd, s->pData, fillBuffSize - nUntilEnd);
 

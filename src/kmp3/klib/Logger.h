@@ -63,7 +63,7 @@ typedef struct k_Logger
     uint8_t* pDrainBuff;
     uint8_t* pSecondaryBuff;
     k_ThreadPool* pThreadPool;
-    int threadPoolStageI;
+    int threadPoolThreadI;
     int fd;
     K_LOGGER_LEVEL eLogLevel;
     bool bStarted;
@@ -73,7 +73,7 @@ typedef struct k_Logger
 
 typedef struct k_LoggerInitOpts
 {
-    int threadPoolStageI; /* If out of bounds, the caller will print the message itself. */
+    int threadPoolThreadI; /* If out of bounds, the caller will print the message itself. */
     k_LoggerFormatHeaderPfn pfnFormat; /* k_LoggerDefaultFormatter if null. */
     void* pFormatArg;
     k_LoggerSinkPfn pfnSink; /* k_LoggerDefaultSink if null. */

@@ -15,7 +15,7 @@
     #pragma GCC diagnostic pop
 #endif
 
-#define K_NAME MapSigToPfn
+#define K_NAME k_print_MapSigToPfn
 #define K_KEY_T k_StringView
 #define K_VALUE_T k_print_PfnFormat
 #define K_FN_HASH k_StringViewHash
@@ -28,18 +28,18 @@
 struct k_print_Map
 {
     k_IAllocator* pAlloc;
-    MapSigToPfn mSigToPfn;
+    k_print_MapSigToPfn mSigToPfn;
 };
 
 static k_print_Map* k_s_pGlobalPrinter = NULL;
 
-static ssize_t parseVaList(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs);
-static ssize_t parseArg(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs);
-static void parseFmtArg(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs);
-static void parseRangeArgs(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs);
-static void parseMemberSizeArg(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs);
-static ssize_t execFormatter(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, const k_StringView* pSvKey, va_list* pArgs);
-static ssize_t execArrayFormatter(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, k_print_PfnFormat pfn, va_list* pArgs);
+static ssize_t k_print_parseVaList(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs);
+static ssize_t k_print_parseArg(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs);
+static void k_print_parseFmtArg(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs);
+static void k_print_parseRangeArgs(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs);
+static void k_print_parseMemberSizeArg(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs);
+static ssize_t k_print_execFormatter(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, const k_StringView* pSvKey, va_list* pArgs);
+static ssize_t k_print_execArrayFormatter(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, k_print_PfnFormat pfn, va_list* pArgs);
 ssize_t k_print_eatFmtArg(k_print_FmtArgs* pFmtArgs, int64_t num);
 
 static bool
@@ -88,7 +88,7 @@ k_print_MapAlloc(k_IAllocator* pAlloc)
     k_print_Map* pMap = K_IALLOC(pAlloc, k_print_Map, .pAlloc = pAlloc);
     if (!pMap) return NULL;
 
-    if (!MapSigToPfnInit(&pMap->mSigToPfn, pAlloc, 128))
+    if (!k_print_MapSigToPfnInit(&pMap->mSigToPfn, pAlloc, 128))
     {
         k_IAllocatorFree(pAlloc, pMap);
         return NULL;
@@ -114,7 +114,7 @@ k_print_MapInst(void)
 bool
 k_print_MapAddFormatter(k_print_Map* s, const char* ntsSignature, k_print_PfnFormat pfnFormat)
 {
-    MapSigToPfnResult r = MapSigToPfnInsert(&s->mSigToPfn, s->pAlloc, &K_NTS(ntsSignature), &pfnFormat);
+    k_print_MapSigToPfnResult r = k_print_MapSigToPfnInsert(&s->mSigToPfn, s->pAlloc, &K_NTS(ntsSignature), &pfnFormat);
     if (r.eStatus != K_MAP_RESULT_STATUS_FAILED) return true;
     else return false;
 }
@@ -122,7 +122,7 @@ k_print_MapAddFormatter(k_print_Map* s, const char* ntsSignature, k_print_PfnFor
 bool
 k_print_MapAddFormatterSv(k_print_Map* s, const k_StringView svSignature, k_print_PfnFormat pfnFormat)
 {
-    MapSigToPfnResult r = MapSigToPfnInsert(&s->mSigToPfn, s->pAlloc, &svSignature, &pfnFormat);
+    k_print_MapSigToPfnResult r = k_print_MapSigToPfnInsert(&s->mSigToPfn, s->pAlloc, &svSignature, &pfnFormat);
     if (r.eStatus != K_MAP_RESULT_STATUS_FAILED) return true;
     else return false;
 }
@@ -130,21 +130,21 @@ k_print_MapAddFormatterSv(k_print_Map* s, const k_StringView svSignature, k_prin
 bool
 k_print_MapRemoveFormatter(k_print_Map* s, const char* ntsSignature)
 {
-    MapSigToPfnRemove(&s->mSigToPfn, &K_NTS(ntsSignature));
+    k_print_MapSigToPfnRemove(&s->mSigToPfn, &K_NTS(ntsSignature));
     return true;
 }
 
 bool
 k_print_MapRemoveFormatterSv(k_print_Map* s, const k_StringView svSignature)
 {
-    MapSigToPfnRemove(&s->mSigToPfn, &svSignature);
+    k_print_MapSigToPfnRemove(&s->mSigToPfn, &svSignature);
     return true;
 }
 
 void
 k_print_MapDestroy(k_print_Map* s)
 {
-    MapSigToPfnDestroy(&s->mSigToPfn, s->pAlloc);
+    k_print_MapSigToPfnDestroy(&s->mSigToPfn, s->pAlloc);
 }
 
 void
@@ -317,7 +317,7 @@ k_print_BuilderPrintVaList(k_print_Builder* s, k_print_FmtArgs* pFmtArgs, const 
     if (!pPrinter || svFmt.size <= 0 || !svFmt.pData) return sv;
 
     k_print_Context ctx = {.pPrinter = pPrinter, .pBuilder = s, .svFmt = svFmt};
-    sv.size = parseVaList(&ctx, pFmtArgs, pArgs);
+    sv.size = k_print_parseVaList(&ctx, pFmtArgs, pArgs);
     return sv;
 }
 
@@ -373,11 +373,11 @@ sayNoFormatter(k_print_Context* pCtx, const k_StringView* pSvKey)
 }
 
 static ssize_t
-execFormatter(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, const k_StringView* pSvKey, va_list* pArgs)
+k_print_execFormatter(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, const k_StringView* pSvKey, va_list* pArgs)
 {
     ssize_t nWritten = 0;
 
-    MapSigToPfnResult mapRes = MapSigToPfnSearch(&pCtx->pPrinter->mSigToPfn, pSvKey);
+    k_print_MapSigToPfnResult mapRes = k_print_MapSigToPfnSearch(&pCtx->pPrinter->mSigToPfn, pSvKey);
     if (mapRes.eStatus == K_MAP_RESULT_STATUS_FOUND && mapRes.pBucket->value)
     {
         /* NOTE: Doubles/floats are usually passed in XMM registers, using void* directly will not work. */
@@ -392,7 +392,7 @@ execFormatter(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, const k_StringVi
             if (pFmtArgs->arraySize >= 0)
             {
                 pFmtArgs->memberSize = K_MAX(pFmtArgs->memberSize, 0);
-                nWritten = execArrayFormatter(pCtx, pFmtArgs, mapRes.pBucket->value, pArgs);
+                nWritten = k_print_execArrayFormatter(pCtx, pFmtArgs, mapRes.pBucket->value, pArgs);
             }
             else
             {
@@ -409,7 +409,7 @@ execFormatter(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, const k_StringVi
 }
 
 static ssize_t
-execArrayFormatter(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, k_print_PfnFormat pfn, va_list* pArgs)
+k_print_execArrayFormatter(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, k_print_PfnFormat pfn, va_list* pArgs)
 {
     ssize_t nWritten = 0;
 
@@ -494,7 +494,7 @@ parseCharOrArg(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs)
         if (pCtx->svFmt.pData[pCtx->fmtI] == '{')
         {
             ++pCtx->fmtI;
-            parseFmtArg(pCtx, pFmtArgs, pArgs);
+            k_print_parseFmtArg(pCtx, pFmtArgs, pArgs);
         }
         else
         {
@@ -505,7 +505,7 @@ parseCharOrArg(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs)
 }
 
 static void
-parseFmtArg(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs)
+k_print_parseFmtArg(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs)
 {
     ssize_t startI = pCtx->fmtI;
 
@@ -514,11 +514,11 @@ parseFmtArg(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs)
 
     k_StringView svKey = {pCtx->svFmt.pData + startI, pCtx->fmtI - startI};
     assert(pFmtArgs->eFmtFlags & K_PRINT_FMT_FLAGS_ARG_IS_FMT && "must be a colon arg");
-    execFormatter(pCtx, pFmtArgs, &svKey, pArgs);
+    k_print_execFormatter(pCtx, pFmtArgs, &svKey, pArgs);
 }
 
 static void
-parseRangeArgs(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs)
+k_print_parseRangeArgs(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs)
 {
     while (pCtx->fmtI < pCtx->svFmt.size && pCtx->svFmt.pData[pCtx->fmtI] != ']')
     {
@@ -526,7 +526,7 @@ parseRangeArgs(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs)
         {
             ++pCtx->fmtI;
             pFmtArgs->eFmtFlags |= K_PRINT_FMT_FLAGS_ARG_IS_MEMBER_SIZE;
-            parseMemberSizeArg(pCtx, pFmtArgs, pArgs);
+            k_print_parseMemberSizeArg(pCtx, pFmtArgs, pArgs);
         }
         else if (isdigit(pCtx->svFmt.pData[pCtx->fmtI]))
         {
@@ -538,7 +538,7 @@ parseRangeArgs(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs)
         {
             ++pCtx->fmtI;
             pFmtArgs->eFmtFlags |= K_PRINT_FMT_FLAGS_ARG_IS_RANGE;
-            parseFmtArg(pCtx, pFmtArgs, pArgs);
+            k_print_parseFmtArg(pCtx, pFmtArgs, pArgs);
             continue;
         }
 
@@ -553,7 +553,7 @@ parseRangeArgs(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs)
 }
 
 static void
-parseMemberSizeArg(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs)
+k_print_parseMemberSizeArg(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs)
 {
     while (pCtx->fmtI < pCtx->svFmt.size && pCtx->svFmt.pData[pCtx->fmtI] != ')')
     {
@@ -565,7 +565,7 @@ parseMemberSizeArg(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pA
         else if (pCtx->svFmt.pData[pCtx->fmtI] == '{')
         {
             ++pCtx->fmtI;
-            parseFmtArg(pCtx, pFmtArgs, pArgs);
+            k_print_parseFmtArg(pCtx, pFmtArgs, pArgs);
         }
 
         ++pCtx->fmtI;
@@ -593,7 +593,7 @@ parseFmtArgs(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs)
 
             case '{':
             ++pCtx->fmtI;
-            parseFmtArg(pCtx, pFmtArgs, pArgs);
+            k_print_parseFmtArg(pCtx, pFmtArgs, pArgs);
             break;
 
             case '<':
@@ -648,7 +648,7 @@ parseFmtArgs(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs)
 }
 
 static ssize_t
-parseArg(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs)
+k_print_parseArg(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs)
 {
     ssize_t nWritten = 0;
     ssize_t keyI = pCtx->fmtI;
@@ -668,7 +668,7 @@ parseArg(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs)
         {
             ++pCtx->fmtI;
             pFmtArgs->eFmtFlags |= K_PRINT_FMT_FLAGS_ARG_IS_FMT;
-            parseRangeArgs(pCtx, pFmtArgs, pArgs);
+            k_print_parseRangeArgs(pCtx, pFmtArgs, pArgs);
             keyI = pCtx->fmtI;
         }
 
@@ -679,7 +679,7 @@ parseArg(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs)
     svKey.size = pCtx->fmtI - keyI;
 
     {
-        ssize_t nn = execFormatter(pCtx, pFmtArgs, &svKey, pArgs);
+        ssize_t nn = k_print_execFormatter(pCtx, pFmtArgs, &svKey, pArgs);
         if (nn > 0) nWritten += nn;
     }
 
@@ -689,7 +689,7 @@ parseArg(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs)
 }
 
 static ssize_t
-parseVaList(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs)
+k_print_parseVaList(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs)
 {
     ssize_t nWritten = 0;
 
@@ -721,7 +721,7 @@ parseVaList(k_print_Context* pCtx, k_print_FmtArgs* pFmtArgs, va_list* pArgs)
                 if (pCtx->fmtI < pCtx->svFmt.size)
                 {
                     k_print_FmtArgs fmtArgs2 = *pFmtArgs;
-                    nWritten += parseArg(pCtx, &fmtArgs2, pArgs);
+                    nWritten += k_print_parseArg(pCtx, &fmtArgs2, pArgs);
                 }
                 else
                 {
@@ -759,7 +759,7 @@ k_print_toBufferVaList(char* pBuff, ssize_t bufferSize, const k_StringView svFmt
 
     ssize_t nWritten = 0;
     k_print_FmtArgs fmtArgs = k_print_FmtArgsCreate();
-    nWritten = parseVaList(&ctx, &fmtArgs, pArgs);
+    nWritten = k_print_parseVaList(&ctx, &fmtArgs, pArgs);
 
     return nWritten;
 }
@@ -799,7 +799,7 @@ k_print_VaList(k_IAllocator* pAlloc, FILE* pFile, char* pBuff, ssize_t bufferSiz
 
     ssize_t nWritten = 0;
     k_print_FmtArgs fmtArgs = k_print_FmtArgsCreate();
-    nWritten = parseVaList(&ctx, &fmtArgs, pArgs);
+    nWritten = k_print_parseVaList(&ctx, &fmtArgs, pArgs);
 
     fwrite(builder.pData, builder.size, 1, pFile);
     k_print_BuilderDestroy(&builder);

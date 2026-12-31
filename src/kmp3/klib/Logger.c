@@ -18,7 +18,7 @@ typedef struct LogHeader
 } LogHeader;
 
 static void
-k_LoggerTask(void* pArg)
+k_LoggerDispatchTask(void* pArg)
 {
     k_Logger* s = pArg;
 
@@ -41,6 +41,17 @@ k_LoggerTask(void* pArg)
     );
     memcpy(s->pSecondaryBuff + nn, (uint8_t*)sp.pData + sizeof(LogHeader), sp.size - sizeof(LogHeader));
     s->pfnSink(s, s->pSinkArg, (k_Span){s->pSecondaryBuff, nn + sp.size - sizeof(LogHeader)});
+}
+
+static void
+k_LoggerDirectDispatch(k_Logger* s, K_LOGGER_LEVEL eLevel, const char* ntsFile, const char* ntsFunc, ssize_t line, const k_StringView svMsg)
+{
+    const ssize_t nn = s->pfnFormatHeader(
+        s, s->pFormatHeaderArg, eLevel, ntsFile, ntsFunc, line,
+        (k_Span){.pData = s->pSecondaryBuff, .size = s->buffSize}
+    );
+    memcpy(s->pSecondaryBuff + nn, svMsg.pData, svMsg.size);
+    s->pfnSink(s, s->pSinkArg, (k_Span){s->pSecondaryBuff, nn + svMsg.size});
 }
 
 bool
@@ -77,7 +88,7 @@ k_LoggerInit(k_Logger* s, k_IAllocator* pAlloc, k_LoggerInitOpts opts, k_ThreadP
     s->eFlags = opts.eFlags;
 
     s->pThreadPool = pThreadPool;
-    s->threadPoolStageI = pThreadPool ? opts.threadPoolStageI : -1;
+    s->threadPoolThreadI = pThreadPool ? opts.threadPoolThreadI : -1;
 
     if ((opts.eFlags & K_LOGGER_FLAG_COLORS) || k_file_isatty(opts.fd))
         s->eFlags |= K_LOGGER_FLAG_COLORS;
@@ -95,6 +106,17 @@ k_LoggerDestroy(k_Logger* s)
 
     k_atomic_U8Store(&s->bDone, true);
 
+    if (s->threadPoolThreadI == k_ThreadPoolThreadI() || !s->pThreadPool)
+    {
+        while (k_RingMPSCSize(&s->rb) > 0)
+            k_LoggerDispatchTask(s);
+    }
+    else if (s->pThreadPool)
+    {
+        while (k_RingMPSCSize(&s->rb) > 0)
+            k_ThreadYield();
+    }
+
     k_RingMPSCDestroy(&s->rb, s->pAlloc);
     k_IAllocatorFree(s->pAlloc, s->pDrainBuff);
 }
@@ -104,6 +126,22 @@ k_LoggerPushMsg(k_Logger* s, K_LOGGER_LEVEL eLevel, const char* ntsFile, const c
 {
     if (svMsg.size + (ssize_t)sizeof(LogHeader) + k_RingMPSCHeaderSize() > k_RingMPSCCap(&s->rb)) return false;
     if (k_atomic_U8Load(&s->bDone)) return false;
+
+    if (s->threadPoolThreadI < 0 || s->threadPoolThreadI >= s->pThreadPool->nThreads)
+    {
+        k_LoggerDirectDispatch(s, eLevel, ntsFile, ntsFunc, line, svMsg);
+        return true;
+    }
+
+    /* There might be a full message buffer but this thread is the logger stage, this code avoids locking by testing that case. */
+    if (k_ThreadPoolThreadI() == s->threadPoolThreadI)
+    {
+        while (k_RingMPSCSize(&s->rb) > 0)
+            k_LoggerDispatchTask(s);
+
+        k_LoggerDirectDispatch(s, eLevel, ntsFile, ntsFunc, line, svMsg);
+        return true;
+    }
 
     LogHeader lh = {
         .ntsFile = ntsFile,
@@ -116,24 +154,10 @@ k_LoggerPushMsg(k_Logger* s, K_LOGGER_LEVEL eLevel, const char* ntsFile, const c
         {svMsg.pData, svMsg.size},
     };
 
-    /* There might be a full message buffer but this thread is the logger stage, this code avoids locking by testing that case. */
-again:
-    if (k_ThreadPoolStageI() == s->threadPoolStageI && k_RingMPSCSize(&s->rb) > 0)
-    {
-        do k_LoggerTask(s);
-        while (k_RingMPSCSize(&s->rb) > 0);
-    }
-
-    /* TODO: if this thread is the logger stage, there is an opportunity to skip ring buffer copy and just print the thing. */
-    if (!k_RingMPSCPushV(&s->rb, aSps, K_ASIZE(aSps)))
-    {
+    while (!k_RingMPSCPushV(&s->rb, aSps, K_ASIZE(aSps)))
         k_ThreadYield();
-        goto again;
-    }
 
-    if (s->threadPoolStageI < 0 || s->threadPoolStageI >= s->pThreadPool->nThreads)
-        k_LoggerTask(s);
-    else k_ThreadPoolStageAddP(s->pThreadPool, s->threadPoolStageI, k_LoggerTask, s);
+    k_ThreadPoolStageAddP(s->pThreadPool, s->threadPoolThreadI, k_LoggerDispatchTask, s);
 
     return true;
 }
@@ -203,47 +227,37 @@ k_LoggerDefaultFormatter(k_Logger* s, void* pArg, K_LOGGER_LEVEL eLevel, const c
         if (s->eFlags & K_LOGGER_FLAG_COLORS) ntsLevel = mapColored[eLevel];
         else ntsLevel = map[eLevel];
     }
-    const ssize_t len = strlen(ntsLevel);
 
-    char aTimeBuff[64];
-    ssize_t timeBuffSize = 0;
+    k_print_Builder pb;
+    k_print_BuilderInit(&pb, (k_print_BuilderInitOpts){.pBufferOrNull = spSink.pData, .preallocOrBufferSize = spSink.size});
+    k_print_BuilderPrint(&pb, "[{s}", ntsLevel);
     if (s->eFlags & K_LOGGER_FLAG_TIME)
     {
-        time_t now = time(NULL);
+        char aTimeBuff[64];
+        ssize_t timeBuffSize = 0;
+        if (s->eFlags & K_LOGGER_FLAG_TIME)
+        {
+            time_t now = time(NULL);
 
 #ifdef _WIN32
-        struct tm* pTm = localtime(&now);
+            struct tm* pTm = localtime(&now);
 #else
-        struct tm timeStruct = {0};
-        struct tm* pTm = localtime_r(&now, &timeStruct);
+            struct tm timeStruct = {0};
+            struct tm* pTm = localtime_r(&now, &timeStruct);
 #endif
 
         timeBuffSize = strftime(aTimeBuff, sizeof(aTimeBuff), "%Y-%m-%d %I:%M:%S%p", pTm);
     }
 
+        k_print_BuilderPrint(&pb, ", {PSv}", &(k_StringView){aTimeBuff, timeBuffSize});
+    }
+    if (s->eFlags & K_LOGGER_FLAG_FUNC)
+        k_print_BuilderPrint(&pb, ", {s}", ntsFunc);
     if (s->eFlags & K_LOGGER_FLAG_SOURCE)
-    {
-        const ssize_t fileSize = strlen(ntsFile);
+        k_print_BuilderPrint(&pb, ", {s}:{sz}", ntsFile, line);
+    k_print_BuilderPrint(&pb, "]: ");
 
-        return k_print_toBuffer(
-            spSink.pData, spSink.size,
-            "[{s}{s}" "{PSv}{s}" "{s}{s}" "{s}{s}" "{sz}]: ",
-            ntsLevel, len > 0 ? ", " : "",
-            &(k_StringView){aTimeBuff, timeBuffSize}, timeBuffSize > 0 ? ", " : "",
-            ntsFile, fileSize > 0 ? ", " : "",
-            s->eFlags & K_LOGGER_FLAG_FUNC ? ntsFunc : "", s->eFlags & K_LOGGER_FLAG_FUNC ? ", " : "",
-            line
-        );
-    }
-    else
-    {
-        return k_print_toBuffer(
-            spSink.pData, spSink.size,
-            "[{s}{s}" "{PSv}]: ",
-            ntsLevel, len > 0 && timeBuffSize > 0 ? ", " : "",
-            &(k_StringView){aTimeBuff, timeBuffSize}
-        );
-    }
+    return pb.size;
 }
 
 ssize_t

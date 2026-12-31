@@ -7,8 +7,23 @@
 #ifndef ZMIJ_C_H_
 #define ZMIJ_C_H_
 
-#include <stddef.h>  // size_t
-#include <string.h>  // memcpy
+#include <limits.h>   // INT_MAX
+#include <stdbool.h>  // bool
+#include <stddef.h>   // size_t
+#include <stdint.h>   // uint64_t
+#include <string.h>   // memcpy
+
+#ifndef ZMIJ_API
+#  define ZMIJ_API static inline
+#endif
+
+#ifdef ZMIJ_USE_INT128
+// Use the provided definition.
+#elif defined(__SIZEOF_INT128__)
+#  define ZMIJ_USE_INT128 1
+#else
+#  define ZMIJ_USE_INT128 0
+#endif
 
 // Implementation details, use the zmij_write functions instead.
 char* zmij_detail_write_f(float value, char* buffer);
@@ -25,7 +40,33 @@ char* zmij_detail_write_fixed_f(float value, char* buffer, int precision);
 char* zmij_detail_write_fixed(double value, char* buffer, int precision);
 size_t zmij_detail_write_fixed_big(char* out, size_t n, double value,
                                    int precision);
+char* zmij_detail_write_hex_f(float value, char* buffer);
 char* zmij_detail_write_hex(double value, char* buffer);
+char* zmij_detail_write_i32(int32_t value, char* buffer);
+char* zmij_detail_write_u32(uint32_t value, char* buffer);
+char* zmij_detail_write_i64(int64_t value, char* buffer);
+char* zmij_detail_write_u64(uint64_t value, char* buffer);
+#if ZMIJ_USE_INT128
+char* zmij_detail_write_i128(__int128_t value, char* buffer);
+char* zmij_detail_write_u128(__uint128_t value, char* buffer);
+#endif
+
+// A decimal floating-point number (negative ? -1 : 1) * sig * pow(10, exp).
+// If exp is zmij_nonfinite_exp then the number is a NaN or an infinity and sig
+// holds the raw binary significand.
+typedef struct zmij_decimal {
+  uint64_t sig;   // significand
+  int exp;        // exponent
+  bool negative;
+} zmij_decimal;
+
+enum { zmij_nonfinite_exp = INT_MAX };
+
+/// Converts `value` into the shortest correctly rounded decimal representation.
+/// Usage:
+///   zmij_decimal dec = zmij_to_decimal(6.62607015e-34);
+zmij_decimal zmij_to_decimal(double value);
+zmij_decimal zmij_to_decimal_f(float value);
 
 enum {
   // Minimum buffer sizes for zmij_write and zmij_write_f.
@@ -43,13 +84,21 @@ enum {
   // Buffer sizes that always suffice for the zmij_write_hex functions.
   zmij_float_hex_buffer_size = 16,
   zmij_double_hex_buffer_size = 24,
+  // Minimum buffer sizes for the integer zmij_write functions. They include
+  // space for whole-block stores that may extend past the returned end pointer.
+  zmij_uint32_buffer_size = 16,
+  zmij_int32_buffer_size = 17,
+  zmij_uint64_buffer_size = 20,
+  zmij_int64_buffer_size = 21,
+  zmij_uint128_buffer_size = 48,
+  zmij_int128_buffer_size = 49,
 };
 
 /// Writes the shortest correctly rounded decimal representation of `value` to
 /// `out` without a null terminator. Returns a pointer past the last character
 /// written; if the representation exceeds `n` characters, only the first `n`
 /// are written.
-static inline char* zmij_write(char* out, size_t n, double value) {
+ZMIJ_API char* zmij_write(char* out, size_t n, double value) {
   if (n >= zmij_double_buffer_size) return zmij_detail_write(value, out);
   char buffer[zmij_double_buffer_size];
   size_t size = zmij_detail_write(value, buffer) - buffer;
@@ -58,7 +107,7 @@ static inline char* zmij_write(char* out, size_t n, double value) {
   return out + size;
 }
 
-static inline char* zmij_write_f(char* out, size_t n, float value) {
+ZMIJ_API char* zmij_write_f(char* out, size_t n, float value) {
   if (n >= zmij_float_buffer_size) return zmij_detail_write_f(value, out);
   char buffer[zmij_float_buffer_size];
   size_t size = zmij_detail_write_f(value, buffer) - buffer;
@@ -73,7 +122,7 @@ static inline char* zmij_write_f(char* out, size_t n, float value) {
 ///
 /// Returns a pointer past the last character written; if the representation
 /// exceeds `n` characters, only the first `n` are written.
-static inline char* zmij_write_scientific(char* out, size_t n, double value,
+ZMIJ_API char* zmij_write_scientific(char* out, size_t n, double value,
                                           int precision) {
   if (precision < 0) precision = 6;
   if (precision >= 18) {
@@ -90,7 +139,7 @@ static inline char* zmij_write_scientific(char* out, size_t n, double value,
   return out + size;
 }
 
-static inline char* zmij_write_scientific_f(char* out, size_t n, float value,
+ZMIJ_API char* zmij_write_scientific_f(char* out, size_t n, float value,
                                             int precision) {
   if (precision < 0) precision = 6;
   if (precision >= 18) {
@@ -117,7 +166,7 @@ static inline char* zmij_write_scientific_f(char* out, size_t n, float value,
 ///
 /// Returns a pointer past the last character written; if the representation
 /// exceeds `n` characters, only the first `n` are written.
-static inline char* zmij_write_general(char* out, size_t n, double value,
+ZMIJ_API char* zmij_write_general(char* out, size_t n, double value,
                                        int precision) {
   if (precision <= 1) precision = precision < 0 ? 6 : 1;
   if (precision > 18) {
@@ -133,7 +182,7 @@ static inline char* zmij_write_general(char* out, size_t n, double value,
   return out + size;
 }
 
-static inline char* zmij_write_general_f(char* out, size_t n, float value,
+ZMIJ_API char* zmij_write_general_f(char* out, size_t n, float value,
                                          int precision) {
   if (precision <= 1) precision = precision < 0 ? 6 : 1;
   if (precision > 18) {
@@ -158,7 +207,7 @@ static inline char* zmij_write_general_f(char* out, size_t n, float value,
 ///
 /// Returns a pointer past the last character written; if the representation
 /// exceeds `n` characters, only the first `n` are written.
-static inline char* zmij_write_fixed(char* out, size_t n, double value,
+ZMIJ_API char* zmij_write_fixed(char* out, size_t n, double value,
                                      int precision) {
   if (precision < 0) precision = 6;
   if (precision > 18) {
@@ -174,7 +223,7 @@ static inline char* zmij_write_fixed(char* out, size_t n, double value,
   return out + size;
 }
 
-static inline char* zmij_write_fixed_f(char* out, size_t n, float value,
+ZMIJ_API char* zmij_write_fixed_f(char* out, size_t n, float value,
                                        int precision) {
   if (precision < 0) precision = 6;
   if (precision > 18) {
@@ -193,10 +242,12 @@ static inline char* zmij_write_fixed_f(char* out, size_t n, float value,
 
 /// Writes `value` in hexadecimal floating-point notation (like printf's %a) in
 /// its shortest form (e.g. -0x1.8p+1) to `out`, without a null terminator.
+/// Subnormals have a leading 0 and the minimum exponent, like glibc's printf
+/// and std::to_chars (e.g. 0x0.0000000000001p-1022).
 ///
 /// Returns a pointer past the last character written; if the representation
 /// exceeds `n` characters, only the first `n` are written.
-static inline char* zmij_write_hex(char* out, size_t n, double value) {
+ZMIJ_API char* zmij_write_hex(char* out, size_t n, double value) {
   if (n >= zmij_double_hex_buffer_size)
     return zmij_detail_write_hex(value, out);
   char buffer[zmij_double_hex_buffer_size];
@@ -206,14 +257,90 @@ static inline char* zmij_write_hex(char* out, size_t n, double value) {
   return out + size;
 }
 
-static inline char* zmij_write_hex_f(char* out, size_t n, float value) {
+ZMIJ_API char* zmij_write_hex_f(char* out, size_t n, float value) {
   if (n >= zmij_float_hex_buffer_size)
-    return zmij_detail_write_hex((double)value, out);
+    return zmij_detail_write_hex_f(value, out);
   char buffer[zmij_float_hex_buffer_size];
-  size_t size = zmij_detail_write_hex((double)value, buffer) - buffer;
+  size_t size = zmij_detail_write_hex_f(value, buffer) - buffer;
   if (size > n) size = n;
   memcpy(out, buffer, size);
   return out + size;
 }
+
+/// Writes the decimal representation of `value` to `out` without a null
+/// terminator. Returns a pointer past the last character written; if the
+/// representation exceeds `n` characters, only the first `n` are written.
+ZMIJ_API char* zmij_write_int(char* out, size_t n, int value) {
+  if (n >= zmij_int32_buffer_size)
+    return zmij_detail_write_i32((int32_t)value, out);
+  char buffer[zmij_int32_buffer_size];
+  size_t size = zmij_detail_write_i32((int32_t)value, buffer) - buffer;
+  if (size > n) size = n;
+  memcpy(out, buffer, size);
+  return out + size;
+}
+
+ZMIJ_API char* zmij_write_uint(char* out, size_t n, unsigned value) {
+  if (n >= zmij_uint32_buffer_size)
+    return zmij_detail_write_u32((uint32_t)value, out);
+  char buffer[zmij_uint32_buffer_size];
+  size_t size = zmij_detail_write_u32((uint32_t)value, buffer) - buffer;
+  if (size > n) size = n;
+  memcpy(out, buffer, size);
+  return out + size;
+}
+
+ZMIJ_API char* zmij_write_llong(char* out, size_t n, long long value) {
+  if (n >= zmij_int64_buffer_size)
+    return zmij_detail_write_i64((int64_t)value, out);
+  char buffer[zmij_int64_buffer_size];
+  size_t size = zmij_detail_write_i64((int64_t)value, buffer) - buffer;
+  if (size > n) size = n;
+  memcpy(out, buffer, size);
+  return out + size;
+}
+
+ZMIJ_API char* zmij_write_ullong(char* out, size_t n,
+                                 unsigned long long value) {
+  if (n >= zmij_uint64_buffer_size)
+    return zmij_detail_write_u64((uint64_t)value, out);
+  char buffer[zmij_uint64_buffer_size];
+  size_t size = zmij_detail_write_u64((uint64_t)value, buffer) - buffer;
+  if (size > n) size = n;
+  memcpy(out, buffer, size);
+  return out + size;
+}
+
+ZMIJ_API char* zmij_write_long(char* out, size_t n, long value) {
+  if (sizeof(long) <= sizeof(int32_t))
+    return zmij_write_int(out, n, (int)value);
+  return zmij_write_llong(out, n, value);
+}
+
+ZMIJ_API char* zmij_write_ulong(char* out, size_t n, unsigned long value) {
+  if (sizeof(unsigned long) <= sizeof(uint32_t))
+    return zmij_write_uint(out, n, (unsigned)value);
+  return zmij_write_ullong(out, n, value);
+}
+
+#if ZMIJ_USE_INT128
+ZMIJ_API char* zmij_write_int128(char* out, size_t n, __int128_t value) {
+  if (n >= zmij_int128_buffer_size) return zmij_detail_write_i128(value, out);
+  char buffer[zmij_int128_buffer_size];
+  size_t size = zmij_detail_write_i128(value, buffer) - buffer;
+  if (size > n) size = n;
+  memcpy(out, buffer, size);
+  return out + size;
+}
+
+ZMIJ_API char* zmij_write_uint128(char* out, size_t n, __uint128_t value) {
+  if (n >= zmij_uint128_buffer_size) return zmij_detail_write_u128(value, out);
+  char buffer[zmij_uint128_buffer_size];
+  size_t size = zmij_detail_write_u128(value, buffer) - buffer;
+  if (size > n) size = n;
+  memcpy(out, buffer, size);
+  return out + size;
+}
+#endif  // ZMIJ_USE_INT128
 
 #endif  // ZMIJ_C_H_

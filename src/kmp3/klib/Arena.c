@@ -165,9 +165,13 @@ k_ArenaMalloc(k_Arena* s, ssize_t nBytes)
 void*
 k_ArenaZalloc(k_Arena* s, ssize_t nBytes)
 {
-    void* pMem = k_ArenaMalloc(s, nBytes);
-    memset(pMem, 0, nBytes);
-    return pMem;
+    const ssize_t realSize = K_ALIGN_UP8(nBytes);
+    void* pRet = (void*)((uint8_t*)s->priv.pData + s->priv.pos);
+    if K_UNLIKELY(!growIfNeeded(s, s->priv.pos + realSize)) return NULL;
+    s->priv.pLastAlloc = pRet;
+
+    memset(pRet, 0, realSize);
+    return pRet;
 }
 
 void*

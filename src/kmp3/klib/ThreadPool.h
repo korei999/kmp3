@@ -30,7 +30,8 @@ typedef struct k_ThreadPoolThreadCtx k_ThreadPoolThreadCtx;
 typedef struct k_ThreadPool
 {
     k_ThreadPoolThreadCtx* pLocalCtxs;
-    k_QueueMPMC qTasks;
+    ssize_t nCtxs;
+    k_QueueMPMC qSharedTasks;
     k_Thread* pThreads;
     ssize_t nThreads;
     ssize_t arenaReserve;
@@ -40,13 +41,13 @@ typedef struct k_ThreadPool
     void* pLoopEndArg;
     k_atomic_Int bDone;
     char aPad0[K_CACHE_SIZE - sizeof(k_atomic_Int)];
-    k_atomic_Int nTasks;
+    k_atomic_Int nSharedTasks;
     char aPad1[K_CACHE_SIZE - sizeof(k_atomic_Int)];
-    k_atomic_Int idCounter;
-    char aPad2[K_CACHE_SIZE - sizeof(k_atomic_Int)];
     k_atomic_Int nTasksActive;
-    char aPad3[K_CACHE_SIZE - sizeof(k_atomic_Int)];
+    char aPad2[K_CACHE_SIZE - sizeof(k_atomic_Int)];
     k_atomic_U64 roundRobin;
+    char aPad3[K_CACHE_SIZE - sizeof(k_atomic_Int)];
+    k_atomic_Int idCounter;
     ssize_t memberSize;
     bool bStarted;
 } k_ThreadPool;
@@ -56,7 +57,7 @@ typedef struct k_ThreadPoolInitOpts
     ssize_t nThreads; /* 0 for 1 main thread arena, or use k_optimalThreadCount(). */
     int queueSlotSize; /* Maximum payload size. K_THREAD_POOL_DEFAULT_PAYLOAD_SIZE by default. */
     int queueCap; /* K_THREAD_POOL_DEFAULT_QUEUE_CAP by default. */
-    ssize_t arenaReserve; /* NOTE: Reserve virtual address space when using k_Arena, or malloc if k_ArenaList is used. */
+    ssize_t arenaReserve; /* NOTE: Reserve virtual address space when using k_Arena, or malloc if k_ArenaList (not implemented yet) is used. */
     void (*pfnLoopStart)(void*);
     void* pLoopStartArg;
     void (*pfnLoopEnd)(void*);
@@ -65,8 +66,7 @@ typedef struct k_ThreadPoolInitOpts
 
 bool k_ThreadPoolInit(k_ThreadPool* s, k_ThreadPoolInitOpts args);
 void k_ThreadPoolDestroy(k_ThreadPool* s);
-int k_ThreadPoolThreadId(void);
-static inline int k_ThreadPoolStageI(void) { return k_ThreadPoolThreadId() - 1; }
+int k_ThreadPoolThreadI(void); /* Get the thread index. Main thread is 0. */
 void k_ThreadPoolWait(k_ThreadPool* s); /* Never use within tasks. Always prefer k_Futures. */
 k_Arena* k_ThreadPoolArena(k_ThreadPool* s); /* Get thread local arena. */
 k_Arena* k_ThreadPoolArenaUnsafe(k_ThreadPool* s); /* Get thread local arena without init check. */

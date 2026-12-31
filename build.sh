@@ -94,7 +94,7 @@ done
 
 if [ "$UNINSTALL" -eq 1 ]; then
     set -x
-    rm "$INSTALL_PATH/kmp3"
+    rm "$INSTALL_PATH/$PROJECT_NAME"
     set +x
     exit 0
 fi
@@ -285,7 +285,7 @@ compile()
     fi
 
     set -x
-    "$@" $CFLAGS $OPTS $DEFS -I src/kmp3/klib/ThirdParty/ -I src/kmp3 src/kmp3/main.c $LDFLAGS -o "$PROJECT_NAME"
+    "$@" -flto=auto $CFLAGS $OPTS $DEFS -I src/kmp3/klib/ThirdParty/ -I src/kmp3 src/kmp3/main.c $LDFLAGS -o "$PROJECT_NAME"
     set +x
     if [ "$STRIP" -eq 1 ]; then
         if isInstalled llvm-strip;then
@@ -307,6 +307,6 @@ compile
 
 if [ "$INSTALL" -eq 1 ]; then
     set -x
-    install -Dm755 kmp3 "$INSTALL_PATH/kmp3"
+    install -Dm755 "$PROJECT_NAME" "$INSTALL_PATH/$PROJECT_NAME"
     set +x
 fi
