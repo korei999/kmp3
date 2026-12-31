@@ -113,7 +113,7 @@ if ! [ "${CC+x}" ]; then
 fi
 
 if [ "$MODE" = "release" ]; then
-    CFLAGS="${CFLAGS} -O3"
+    CFLAGS="${CFLAGS} -O3 -flto=auto"
     DEFS="${DEFS} -DNDEBUG"
     echo "building release"
     if [ "$DEBUG_SYMBOLS" -eq 1 ]; then
@@ -285,7 +285,7 @@ compile()
     fi
 
     set -x
-    "$@" -flto=auto $CFLAGS $OPTS $DEFS -I src/kmp3/klib/ThirdParty/ -I src/kmp3 src/kmp3/main.c $LDFLAGS -o "$PROJECT_NAME"
+    "$@" $CFLAGS $OPTS $DEFS -I src/kmp3/klib/ThirdParty/ -I src/kmp3 src/kmp3/main.c $LDFLAGS -o "$PROJECT_NAME"
     set +x
     if [ "$STRIP" -eq 1 ]; then
         if isInstalled llvm-strip;then
