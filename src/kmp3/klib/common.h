@@ -1,9 +1,9 @@
 #pragma once
 
 #if defined __unix || defined __APPLE__
-    #define _DEFAULT_SOURCE
-    #define _GNU_SOURCE
+    #define _BSD_SOURCE
     #define _XOPEN_SOURCE
+    #define _DEFAULT_SOURCE
 #endif
 
 #include <stdbool.h>

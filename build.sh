@@ -11,7 +11,7 @@ CFLAGS=" -std=c11"
 CFLAGS="${CFLAGS} -fno-strict-aliasing -fms-extensions"
 CFLAGS="${CFLAGS} -Werror=vla"
 CFLAGS="${CFLAGS} -Wall -Wpedantic"
-LDFLAGS=" -lm"
+LDFLAGS=" -lm -lpthread"
 
 DEFS=" -DPROJECT_COMMIT_HASH=\"$(git rev-parse --short HEAD)\""
 DEFS="${DEFS} -DPROJECT_NAME=\"${PROJECT_NAME}\""
