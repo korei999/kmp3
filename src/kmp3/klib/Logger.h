@@ -6,6 +6,7 @@
 #include "StringView.h"
 
 #include <stdio.h>
+#include <stdarg.h>
 
 #define K_LOGGER_ANSI_COLOR_NORM  "\x1b[0m"
 #define K_LOGGER_ANSI_COLOR_BOLD "\x1b[1m"

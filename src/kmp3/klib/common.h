@@ -11,6 +11,14 @@
 #include <math.h>
 #include <float.h>
 
+#ifndef FLT_DECIMAL_DIG
+    #define FLT_DECIMAL_DIG 9
+#endif
+
+#ifndef DBL_DECIMAL_DIG
+    #define DBL_DECIMAL_DIG 17
+#endif
+
 #if defined _WIN32
     #include <sys/types.h>
 
