@@ -431,7 +431,7 @@ k_ThreadPoolAddP(k_ThreadPool* s, k_ThreadPoolTaskPfn pfn, void* pArg)
 void
 k_ThreadPoolStageAdd(k_ThreadPool* s, int stageI, k_ThreadPoolTaskPfn pfn, void* pArg, ssize_t argSize)
 {
-    assert(stageI >= 0 && stageI < s->nThreads);
+    assert(stageI >= 0 && stageI <= s->nThreads);
 
     k_ThreadPoolHeader header = (uint64_t)pfn << K_THREAD_POOL_PFN_SHIFT;
 
@@ -448,7 +448,7 @@ void
 k_ThreadPoolStageAddFuture(k_ThreadPool* s, int stageI, k_Future* pFut, k_ThreadPoolTaskPfn pfn, void* pArg, ssize_t argSize)
 {
     assert(pFut->pThreadPool == s && "use k_FutureCreate()");
-    assert(stageI >= 0 && stageI < s->nThreads);
+    assert(stageI >= 0 && stageI <= s->nThreads);
 
     k_ThreadPoolHeader header = ((uint64_t)pfn << K_THREAD_POOL_PFN_SHIFT) | K_THREAD_POOL_FUTURE_BIT;
     void* aPayload[] = {(void*)header, pFut};
@@ -465,7 +465,7 @@ void
 k_ThreadPoolStageAddPFuture(k_ThreadPool* s, int stageI, k_Future* pFut, k_ThreadPoolTaskPfn pfn, void* pArg)
 {
     assert(pFut->pThreadPool == s && "use k_FutureCreate()");
-    assert(stageI >= 0 && stageI < s->nThreads);
+    assert(stageI >= 0 && stageI <= s->nThreads);
 
     k_ThreadPoolHeader header = ((uint64_t)pfn << K_THREAD_POOL_PFN_SHIFT) | K_THREAD_POOL_FUTURE_BIT | K_THREAD_POOL_PTR_BIT;
     void* aPayload[] = {(void*)header, pFut, pArg};
@@ -477,7 +477,7 @@ k_ThreadPoolStageAddPFuture(k_ThreadPool* s, int stageI, k_Future* pFut, k_Threa
 void
 k_ThreadPoolStageAddP(k_ThreadPool* s, int stageI, k_ThreadPoolTaskPfn pfn, void* pArg)
 {
-    assert(stageI >= 0 && stageI < s->nThreads);
+    assert(stageI >= 0 && stageI <= s->nThreads);
 
     k_ThreadPoolHeader header = ((uint64_t)pfn << K_THREAD_POOL_PFN_SHIFT) | K_THREAD_POOL_PTR_BIT;
     void* aPayload[2] = {(void*)header, pArg};
