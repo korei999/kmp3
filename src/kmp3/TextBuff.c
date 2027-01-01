@@ -117,7 +117,7 @@ TextBuffStringFinal(
 
         for (int i = 1; i < colWidth; ++i)
         {
-            if (x + i >= bb.width || y >= bb.height)
+            if (x + i >= bb.base.width || y >= bb.base.height)
                 return max;
 
             K_SPAN_2D_SET(bb.base, bb.pData, x + i, y, &(TextBuffCell){.wc = -1, .eStyle = eStyle});
@@ -553,9 +553,9 @@ TextBuffFrontBufferSpan(TextBuff* s)
 {
     return (Span2DTextBuffCell){
         .pData = s->vFront.pData,
-        .width = s->tWidth,
-        .height = s->tHeight,
-        .stride = s->tWidth,
+        .base.width = s->tWidth,
+        .base.height = s->tHeight,
+        .base.stride = s->tWidth,
     };
 }
 
@@ -564,9 +564,9 @@ TextBuffBackBufferSpan(TextBuff* s)
 {
     return (Span2DTextBuffCell){
         .pData = s->vBack.pData,
-        .width = s->tWidth,
-        .height = s->tHeight,
-        .stride = s->tWidth,
+        .base.width = s->tWidth,
+        .base.height = s->tHeight,
+        .base.stride = s->tWidth,
     };
 }
 

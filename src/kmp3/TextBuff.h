@@ -121,11 +121,7 @@ typedef struct
 
 typedef struct
 {
-    union
-    {
-        k_Span2D;
-        k_Span2D base;
-    };
+    k_Span2D base;
 
     TextBuffCell* pData;
 } Span2DTextBuffCell;

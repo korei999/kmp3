@@ -92,11 +92,7 @@ bool audio_IMixerPlayFinal(audio_IMixer* s, k_StringView svPath);
 typedef struct audio_DummyMixer audio_DummyMixer;
 struct audio_DummyMixer
 {
-    union
-    {
-        audio_IMixer;
-        audio_IMixer base;
-    };
+    audio_IMixer base;
 };
 
 static inline audio_DummyMixer audio_DummyMixerCreate(void);
@@ -106,10 +102,10 @@ static inline audio_DummyMixer
 audio_DummyMixerCreate(void)
 {
     audio_DummyMixer s = {0};
-    s.vtable.init = (K_TYPEOF(s.base.vtable.init))audio_DummyMixerDoNothing;
-    s.vtable.deinit = (K_TYPEOF(s.base.vtable.deinit))audio_DummyMixerDoNothing;
-    s.vtable.play = (K_TYPEOF(s.base.vtable.play))audio_DummyMixerDoNothing;
-    s.vtable.pause = (K_TYPEOF(s.base.vtable.pause))audio_DummyMixerDoNothing;
-    s.vtable.changeSampleRate = (K_TYPEOF(s.base.vtable.changeSampleRate))audio_DummyMixerDoNothing;
+    s.base.vtable.init = (K_TYPEOF(s.base.vtable.init))audio_DummyMixerDoNothing;
+    s.base.vtable.deinit = (K_TYPEOF(s.base.vtable.deinit))audio_DummyMixerDoNothing;
+    s.base.vtable.play = (K_TYPEOF(s.base.vtable.play))audio_DummyMixerDoNothing;
+    s.base.vtable.pause = (K_TYPEOF(s.base.vtable.pause))audio_DummyMixerDoNothing;
+    s.base.vtable.changeSampleRate = (K_TYPEOF(s.base.vtable.changeSampleRate))audio_DummyMixerDoNothing;
     return s;
 }

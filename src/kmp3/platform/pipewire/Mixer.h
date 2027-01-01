@@ -28,11 +28,7 @@
 typedef struct platform_pipewire_Mixer platform_pipewire_Mixer;
 struct platform_pipewire_Mixer
 {
-    union
-    {
-        audio_IMixer;
-        audio_IMixer base;
-    };
+    audio_IMixer base;
 
     enum spa_audio_format eformat;
 

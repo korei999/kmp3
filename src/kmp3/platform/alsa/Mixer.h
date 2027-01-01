@@ -7,11 +7,7 @@
 typedef struct platform_alsa_Mixer platform_alsa_Mixer;
 struct platform_alsa_Mixer
 {
-    union
-    {
-        audio_IMixer;
-        audio_IMixer base;
-    };
+    audio_IMixer base;
 
     snd_pcm_t *pHandle;
 

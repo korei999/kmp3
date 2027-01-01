@@ -19,8 +19,8 @@ platform_coreaudio_MixerSetConfig(platform_coreaudio_Mixer* s, double sampleRate
 
     if (bSaveNewConfig)
     {
-        s->changedSampleRate = s->sampleRate = sampleRate;
-        s->nChannels = nChannels;
+        s->base.changedSampleRate = s->base.sampleRate = sampleRate;
+        s->base.nChannels = nChannels;
     }
 
     AudioStreamBasicDescription desk = {0};
@@ -54,9 +54,9 @@ platform_coreaudio_MixerWriteCallBack(
 )
 {
     float *pDest = (float*)pIOData->mBuffers[0].mData;
-    const float vol = s->bMuted ? 0.0f : powf(s->volume * (1.f/100.f), 3.0f);
-    const ssize_t nSamplesRequested = inNumberFrames * s->nChannels;
-    audio_RingBufferPop(&s->ring, pDest, nSamplesRequested);
+    const float vol = s->base.bMuted ? 0.0f : powf(s->base.volume * (1.f/100.f), 3.0f);
+    const ssize_t nSamplesRequested = inNumberFrames * s->base.nChannels;
+    audio_RingBufferPop(&s->base.ring, pDest, nSamplesRequested);
 
     for (ssize_t sampleI = 0; sampleI < nSamplesRequested; ++sampleI)
         pDest[sampleI] *= vol;
@@ -78,11 +78,11 @@ platform_coreaudio_MixerInit(platform_coreaudio_Mixer* s)
     AudioComponentInstanceNew(comp, &s->unit);
 
     AudioStreamBasicDescription streamFormat = {0};
-    streamFormat.mSampleRate = s->sampleRate;
+    streamFormat.mSampleRate = s->base.sampleRate;
     streamFormat.mFormatID = kAudioFormatLinearPCM;
     streamFormat.mFormatFlags = kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked;
     streamFormat.mFramesPerPacket = 1;
-    streamFormat.mChannelsPerFrame = s->nChannels;
+    streamFormat.mChannelsPerFrame = s->base.nChannels;
     streamFormat.mBitsPerChannel = 32;
     streamFormat.mBytesPerFrame = (streamFormat.mBitsPerChannel / 8) * streamFormat.mChannelsPerFrame;
     streamFormat.mBytesPerPacket = streamFormat.mBytesPerFrame * streamFormat.mFramesPerPacket;
@@ -110,7 +110,7 @@ platform_coreaudio_MixerInit(platform_coreaudio_Mixer* s)
     );
 
     AudioUnitInitialize(s->unit);
-    k_atomic_U8Store(&s->atom_bPaused, true);
+    k_atomic_U8Store(&s->base.atom_bPaused, true);
 
     return true;
 }
@@ -126,7 +126,7 @@ platform_coreaudio_MixerDeinit(platform_coreaudio_Mixer* s)
 static bool
 platform_coreaudio_MixerPlay(platform_coreaudio_Mixer* s, k_StringView svPath)
 {
-    const double prevSpeed = (double)s->changedSampleRate / (double)s->sampleRate;
+    const double prevSpeed = (double)s->base.changedSampleRate / (double)s->base.sampleRate;
 
     platform_coreaudio_MixerPause(s, true);
 
@@ -135,7 +135,7 @@ platform_coreaudio_MixerPlay(platform_coreaudio_Mixer* s, k_StringView svPath)
     platform_coreaudio_MixerSetConfig(s, ffmpeg_DecoderGetSampleRate(&app_g_decoder), ffmpeg_DecoderGetChannelsCount(&app_g_decoder), true);
 
     if (!k_doubleEq(prevSpeed, 1.0))
-        platform_coreaudio_MixerChangeSampleRate(s, (double)s->sampleRate * prevSpeed, false);
+        platform_coreaudio_MixerChangeSampleRate(s, (double)s->base.sampleRate * prevSpeed, false);
 
     platform_coreaudio_MixerPause(s, false);
 
@@ -145,10 +145,10 @@ platform_coreaudio_MixerPlay(platform_coreaudio_Mixer* s, k_StringView svPath)
 static void
 platform_coreaudio_MixerPause(platform_coreaudio_Mixer* s, bool bPause)
 {
-    bool bCurr = k_atomic_U8Load(&s->atom_bPaused);;
+    bool bCurr = k_atomic_U8Load(&s->base.atom_bPaused);;
     if (bCurr == bPause) return;
 
-    k_atomic_U8Store(&s->atom_bPaused, bPause);
+    k_atomic_U8Store(&s->base.atom_bPaused, bPause);
 
     if (bPause) AudioOutputUnitStop(s->unit);
     else AudioOutputUnitStart(s->unit);
@@ -158,11 +158,11 @@ static void
 platform_coreaudio_MixerChangeSampleRate(platform_coreaudio_Mixer* s, uint64_t sampleRate, bool bSave)
 {
     platform_coreaudio_MixerPause(s, true);
-    platform_coreaudio_MixerSetConfig(s, sampleRate, s->nChannels, false);
+    platform_coreaudio_MixerSetConfig(s, sampleRate, s->base.nChannels, false);
     platform_coreaudio_MixerPause(s, false);
 
-    if (bSave) s->sampleRate = sampleRate;
-    s->changedSampleRate = sampleRate;
+    if (bSave) s->base.sampleRate = sampleRate;
+    s->base.changedSampleRate = sampleRate;
 }
 
 platform_coreaudio_Mixer
@@ -170,7 +170,7 @@ platform_coreaudio_MixerCreate(void)
 {
 #define CAST_FUNC(func, name) (K_TYPEOF(((audio_IMixer*)(NULL))->vtable.func))platform_coreaudio_Mixer##name
 
-    return (platform_coreaudio_Mixer){.vtable = {
+    return (platform_coreaudio_Mixer){.base.vtable = {
         .init = CAST_FUNC(init, Init),
         .deinit = CAST_FUNC(deinit, Deinit),
         .play = CAST_FUNC(play, Play),

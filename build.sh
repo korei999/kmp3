@@ -8,7 +8,7 @@ PROJECT_VERSION_MAJOR=2
 PROJECT_VERSION_MINOR=0
 
 CFLAGS=" -std=c11"
-CFLAGS="${CFLAGS} -fno-strict-aliasing -fms-extensions"
+CFLAGS="${CFLAGS} -fno-strict-aliasing"
 CFLAGS="${CFLAGS} -Werror=vla"
 CFLAGS="${CFLAGS} -Wall -Wpedantic"
 LDFLAGS=" -lm -lpthread"

@@ -7,11 +7,7 @@
 typedef struct platform_coreaudio_Mixer platform_coreaudio_Mixer;
 struct platform_coreaudio_Mixer
 {
-    union
-    {
-        audio_IMixer;
-        audio_IMixer base;
-    };
+    audio_IMixer base;
 
     AudioUnit unit;
 };

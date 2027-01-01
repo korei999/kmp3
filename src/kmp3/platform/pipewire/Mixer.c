@@ -70,7 +70,7 @@ PW(MixerCreate)(void)
 {
 #define CAST_FUNC(func, name) (K_TYPEOF(((audio_IMixer*)(NULL))->vtable.func))PW(Mixer##name)
 
-    return (PW(Mixer)){.vtable = {
+    return (PW(Mixer)){.base.vtable = {
         .init = CAST_FUNC(init, Init),
         .deinit = CAST_FUNC(deinit, Deinit),
         .play = CAST_FUNC(play, Play),
@@ -87,10 +87,10 @@ PW(MixerInit)(PW(Mixer)* s)
     k_Arena* pArena = k_CtxArena();
     k_ArenaState arenaState = k_ArenaStatePush(pArena);
 
-    s->bRunning = true;
+    s->base.bRunning = true;
 
-    s->sampleRate = 48000;
-    s->nChannels = 2;
+    s->base.sampleRate = 48000;
+    s->base.nChannels = 2;
     s->eformat = SPA_AUDIO_FORMAT_F32;
 
     pw_init(NULL, NULL);
@@ -120,8 +120,8 @@ PW(MixerInit)(PW(Mixer)* s)
 
     struct spa_audio_info_raw rawInfo = {
         .format = s->eformat,
-        .rate = s->sampleRate,
-        .channels = s->nChannels,
+        .rate = s->base.sampleRate,
+        .channels = s->base.nChannels,
     };
 
     aParams[0] = spa_format_audio_raw_build(&b, SPA_PARAM_EnumFormat, &rawInfo);
@@ -161,7 +161,7 @@ PW(MixerDeinit)(PW(Mixer)* s)
 static bool
 PW(MixerPlay)(PW(Mixer)* s, k_StringView svPath)
 {
-    const double prevSpeed = (double)s->changedSampleRate / (double)s->sampleRate;
+    const double prevSpeed = (double)s->base.changedSampleRate / (double)s->base.sampleRate;
 
     PW(MixerPause)(s, true);
 
@@ -171,7 +171,7 @@ PW(MixerPlay)(PW(Mixer)* s, k_StringView svPath)
     PW(MixerChangeSampleRate)(s, ffmpeg_DecoderGetSampleRate(&app_g_decoder), true);
 
     if (!k_doubleEq(prevSpeed, 1.0))
-        PW(MixerChangeSampleRate)(s, (double)s->sampleRate * prevSpeed, false);
+        PW(MixerChangeSampleRate)(s, (double)s->base.sampleRate * prevSpeed, false);
 
     PW(MixerPause)(s, false);
 
@@ -181,12 +181,12 @@ PW(MixerPlay)(PW(Mixer)* s, k_StringView svPath)
 static void
 PW(MixerPause)(PW(Mixer)* s, bool bPause)
 {
-    k_atomic_U8Store(&s->atom_bPaused, bPause);
+    k_atomic_U8Store(&s->base.atom_bPaused, bPause);
 
     pw_thread_loop_lock(s->pThrdLoop);
     pw_stream_set_active(s->pStream, !bPause);
 
-    K_CTX_LOG_INFO("bPaused: {b}", s->atom_bPaused.volNum);
+    K_CTX_LOG_INFO("bPaused: {b}", s->base.atom_bPaused.volNum);
     pw_thread_loop_unlock(s->pThrdLoop);
 
 #ifdef OPT_MPRIS
@@ -203,7 +203,7 @@ PW(MixerChangeSampleRate)(PW(Mixer)* s, uint64_t sampleRate, bool bSave)
     struct spa_audio_info_raw rawInfo = {
         .format = s->eformat,
         .rate = sampleRate,
-        .channels = s->nChannels,
+        .channels = s->base.nChannels,
     };
 
     struct spa_pod_builder b = {0};
@@ -218,13 +218,13 @@ PW(MixerChangeSampleRate)(PW(Mixer)* s, uint64_t sampleRate, bool bSave)
 
         /* update won't apply without this */
         {
-            bool bPaused = k_atomic_U8Load(&s->atom_bPaused);
+            bool bPaused = k_atomic_U8Load(&s->base.atom_bPaused);
             pw_stream_set_active(s->pStream, bPaused);
             pw_stream_set_active(s->pStream, !bPaused);
         }
 
-        if (bSave) s->sampleRate = sampleRate;
-        s->changedSampleRate = sampleRate;
+        if (bSave) s->base.sampleRate = sampleRate;
+        s->base.changedSampleRate = sampleRate;
     }
     pw_thread_loop_unlock(s->pThrdLoop);
 }
@@ -232,12 +232,12 @@ PW(MixerChangeSampleRate)(PW(Mixer)* s, uint64_t sampleRate, bool bSave)
 static void
 PW(MixerSetNChannels)(PW(Mixer)* s, uint32_t nChannels)
 {
-    s->nChannels = nChannels;
+    s->base.nChannels = nChannels;
 
     uint8_t aSetupBuff[512] = {0};
     struct spa_audio_info_raw rawInfo = {
         .format = s->eformat,
-        .rate = s->sampleRate,
+        .rate = s->base.sampleRate,
         .channels = nChannels,
     };
 
@@ -253,7 +253,7 @@ PW(MixerSetNChannels)(PW(Mixer)* s, uint32_t nChannels)
 
         /* won't apply without this */
         {
-            bool bPaused = k_atomic_U8Load(&s->atom_bPaused);
+            bool bPaused = k_atomic_U8Load(&s->base.atom_bPaused);
             pw_stream_set_active(s->pStream, bPaused);
             pw_stream_set_active(s->pStream, !bPaused);
         }
@@ -288,15 +288,15 @@ PW(MixerOnProcessCB)(void* pArg)
         return;
     }
 
-    uint32_t stride = PW(formatByteSize)(s->eformat) * s->nChannels;
+    uint32_t stride = PW(formatByteSize)(s->eformat) * s->base.nChannels;
     uint32_t nFramesRequested = (stride > 0) ? (pBuffData.maxsize / stride) : 0;
     if (pPwBuffer->requested) nFramesRequested = K_MIN((uint64_t)pPwBuffer->requested, (uint64_t)nFramesRequested);
 
-    if (nFramesRequested*s->nChannels > K_ASIZE(audio_g_aDrainBuffer)) nFramesRequested = K_ASIZE(audio_g_aDrainBuffer);
+    if (nFramesRequested*s->base.nChannels > K_ASIZE(audio_g_aDrainBuffer)) nFramesRequested = K_ASIZE(audio_g_aDrainBuffer);
 
-    const float vol = s->bMuted ? 0.0f : pow(s->volume * (1.0f/100.0f), 3.0f);
-    const ssize_t nSamplesRequested = nFramesRequested * s->nChannels;
-    audio_RingBufferPop(&s->ring, pDest, nSamplesRequested);
+    const float vol = s->base.bMuted ? 0.0f : pow(s->base.volume * (1.0f/100.0f), 3.0f);
+    const ssize_t nSamplesRequested = nFramesRequested * s->base.nChannels;
+    audio_RingBufferPop(&s->base.ring, pDest, nSamplesRequested);
 
     for (ssize_t sampleI = 0; sampleI < nSamplesRequested; ++sampleI)
         pDest[sampleI] *= vol;

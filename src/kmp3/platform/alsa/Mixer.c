@@ -34,7 +34,7 @@ platform_alsa_MixerCreate(void)
 {
 #define CAST_FUNC(func, name) (K_TYPEOF(((audio_IMixer*)(NULL))->vtable.func))platform_alsa_Mixer##name
 
-    return (platform_alsa_Mixer){.vtable = {
+    return (platform_alsa_Mixer){.base.vtable = {
         .init = CAST_FUNC(init, Init),
         .deinit = CAST_FUNC(deinit, Deinit),
         .play = CAST_FUNC(play, Play),
@@ -87,7 +87,7 @@ platform_alsa_MixerDeinit(platform_alsa_Mixer* s)
 bool
 platform_alsa_MixerPlay(platform_alsa_Mixer* s, k_StringView svPath)
 {
-    const double prevSpeed = (double)s->changedSampleRate / (double)s->sampleRate;
+    const double prevSpeed = (double)s->base.changedSampleRate / (double)s->base.sampleRate;
 
     platform_alsa_MixerPause(s, true);
 
@@ -96,7 +96,7 @@ platform_alsa_MixerPlay(platform_alsa_Mixer* s, k_StringView svPath)
     platform_alsa_MixerSetConfig(s, ffmpeg_DecoderGetSampleRate(&app_g_decoder), ffmpeg_DecoderGetChannelsCount(&app_g_decoder), true);
 
     if (!k_doubleEq(prevSpeed, 1.0))
-        platform_alsa_MixerChangeSampleRate(s, (double)s->sampleRate * prevSpeed, false);
+        platform_alsa_MixerChangeSampleRate(s, (double)s->base.sampleRate * prevSpeed, false);
 
     platform_alsa_MixerPause(s, false);
 
@@ -106,11 +106,11 @@ platform_alsa_MixerPlay(platform_alsa_Mixer* s, k_StringView svPath)
 void
 platform_alsa_MixerPause(platform_alsa_Mixer* s, bool bPause)
 {
-    bool bCurr = k_atomic_U8Load(&s->atom_bPaused);
+    bool bCurr = k_atomic_U8Load(&s->base.atom_bPaused);
     if (bCurr == bPause) return;
 
     K_CTX_LOG_INFO("bPause: {b}\n", bPause);
-    k_atomic_U8Store(&s->atom_bPaused, bPause);
+    k_atomic_U8Store(&s->base.atom_bPaused, bPause);
 
     k_MutexLock(&s->mtxLoop);
 
@@ -140,7 +140,7 @@ platform_alsa_MixerChangeSampleRate(platform_alsa_Mixer* s, uint64_t sampleRate,
         s->pHandle,
         SND_PCM_FORMAT_FLOAT,
         SND_PCM_ACCESS_RW_INTERLEAVED,
-        s->nChannels, sampleRate, 1, 50000
+        s->base.nChannels, sampleRate, 1, 50000
     );
 
     platform_alsa_MixerPause(s, false);
@@ -151,8 +151,8 @@ platform_alsa_MixerChangeSampleRate(platform_alsa_Mixer* s, uint64_t sampleRate,
         return;
     }
 
-    if (bSave) s->sampleRate = sampleRate;
-    s->changedSampleRate = sampleRate;
+    if (bSave) s->base.sampleRate = sampleRate;
+    s->base.changedSampleRate = sampleRate;
 }
 
 void
@@ -164,8 +164,8 @@ platform_alsa_MixerSetConfig(platform_alsa_Mixer* s, uint64_t sampleRate, int nC
 
     if (bSaveNewConfig)
     {
-        s->changedSampleRate = s->sampleRate = sampleRate;
-        s->nChannels = nChannels;
+        s->base.changedSampleRate = s->base.sampleRate = sampleRate;
+        s->base.nChannels = nChannels;
     }
 
     sampleRate = K_CLAMP(sampleRate, app_g_config.minSampleRate, app_g_config.maxSampleRate);
@@ -201,17 +201,17 @@ platform_alsa_MixerLoop(void* pArg)
     while (k_atomic_U8Load(&s->atom_bRunning))
     {
         ssize_t nSamplesRequested = 0;
-        const float vol = s->bMuted ? 0.0f : powf((float)s->volume / 100.0f, 3.0f);
+        const float vol = s->base.bMuted ? 0.0f : powf((float)s->base.volume / 100.0f, 3.0f);
 
-        nSamplesRequested = s->periodSize * s->nChannels;
-        audio_RingBufferPop(&s->ring, audio_g_aDrainBuffer, nSamplesRequested);
+        nSamplesRequested = s->periodSize * s->base.nChannels;
+        audio_RingBufferPop(&s->base.ring, audio_g_aDrainBuffer, nSamplesRequested);
 
         for (ssize_t sampleI = 0; sampleI < nSamplesRequested; ++sampleI)
             audio_g_aDrainBuffer[sampleI] *= vol;
 
         k_MutexLock(&s->mtxLoop);
         {
-            while (k_atomic_U8Load(&s->atom_bPaused))
+            while (k_atomic_U8Load(&s->base.atom_bPaused))
             {
                 bPaused = true;
                 snd_pcm_drop(s->pHandle);
@@ -250,7 +250,7 @@ platform_alsa_MixerLoop(void* pArg)
                     break;
                 }
 
-                ptr += err * s->nChannels;
+                ptr += err * s->base.nChannels;
                 cptr -= err;
             }
         }
@@ -301,23 +301,23 @@ platform_alsa_MixerSetHwParams(platform_alsa_Mixer* s, snd_pcm_hw_params_t* para
         return err;
     }
     /* set the count of channels */
-    err = snd_pcm_hw_params_set_channels(s->pHandle, params, s->nChannels);
+    err = snd_pcm_hw_params_set_channels(s->pHandle, params, s->base.nChannels);
     if (err < 0)
     {
-        K_CTX_LOG_ERROR("Channels count ({i}) not available for playbacks: {nts}", s->nChannels, snd_strerror(err));
+        K_CTX_LOG_ERROR("Channels count ({i}) not available for playbacks: {nts}", s->base.nChannels, snd_strerror(err));
         return err;
     }
     /* set the stream rate */
-    rrate = s->sampleRate;
+    rrate = s->base.sampleRate;
     err = snd_pcm_hw_params_set_rate_near(s->pHandle, params, &rrate, 0);
     if (err < 0)
     {
-        K_CTX_LOG_ERROR("Rate {u32}Hz not available for playback: {nts}", s->sampleRate, snd_strerror(err));
+        K_CTX_LOG_ERROR("Rate {u32}Hz not available for playback: {nts}", s->base.sampleRate, snd_strerror(err));
         return err;
     }
-    if (rrate != s->sampleRate)
+    if (rrate != s->base.sampleRate)
     {
-        K_CTX_LOG_ERROR("Rate doesn't match (requested {u32}Hz, get {i}Hz)", s->sampleRate, err);
+        K_CTX_LOG_ERROR("Rate doesn't match (requested {u32}Hz, get {i}Hz)", s->base.sampleRate, err);
         return -EINVAL;
     }
     /* set the buffer time */
