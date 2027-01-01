@@ -7,11 +7,7 @@
 typedef struct platform_sndio_Mixer platform_sndio_Mixer;
 struct platform_sndio_Mixer
 {
-    union
-    {
-        audio_IMixer;
-        audio_IMixer base;
-    };
+    audio_IMixer base;
 
     struct sio_par par;
     struct sio_hdl* pHdl;

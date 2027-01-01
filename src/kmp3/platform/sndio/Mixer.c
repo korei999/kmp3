@@ -26,7 +26,7 @@ platform_sndio_MixerCreate(void)
 {
 #define CAST_FUNC(func, name) (K_TYPEOF(((audio_IMixer*)(NULL))->vtable.func))platform_sndio_Mixer##name
 
-    return (platform_sndio_Mixer){.vtable = {
+    return (platform_sndio_Mixer){.base.vtable = {
         .init = CAST_FUNC(init, Init),
         .deinit = CAST_FUNC(deinit, Deinit),
         .play = CAST_FUNC(play, Play),
@@ -45,8 +45,8 @@ platform_sndio_MixerInit(platform_sndio_Mixer* s)
     k_MutexInit(&s->mtxLoop, K_MUTEX_TYPE_PLAIN);
     k_CndVarInit(&s->cndLoop);
 
-    s->bRunning = true;
-    s->bMuted = false;
+    s->base.bRunning = true;
+    s->base.bMuted = false;
 
     const uint32_t sampleRate = 48000;
     const uint32_t nChannels = 2;
@@ -113,7 +113,7 @@ platform_sndio_MixerDeinit(platform_sndio_Mixer* s)
 static bool
 platform_sndio_MixerPlay(platform_sndio_Mixer* s, k_StringView svPath)
 {
-    const double prevSpeed = (double)s->changedSampleRate / (double)s->sampleRate;
+    const double prevSpeed = (double)s->base.changedSampleRate / (double)s->base.sampleRate;
 
     platform_sndio_MixerPause(s, true);
     if (!audio_IMixerPlayFinal(&s->base, svPath)) return false;
@@ -125,7 +125,7 @@ platform_sndio_MixerPlay(platform_sndio_Mixer* s, k_StringView svPath)
     );
 
     if (!k_doubleEq(prevSpeed, 1.0))
-        platform_sndio_MixerChangeSampleRate(s, (double)s->sampleRate * prevSpeed, false);
+        platform_sndio_MixerChangeSampleRate(s, (double)s->base.sampleRate * prevSpeed, false);
 
     platform_sndio_MixerPause(s, false);
 
@@ -135,10 +135,10 @@ platform_sndio_MixerPlay(platform_sndio_Mixer* s, k_StringView svPath)
 static void
 platform_sndio_MixerPause(platform_sndio_Mixer* s, bool bPause)
 {
-    bool bCurr = k_atomic_U8Load(&s->atom_bPaused);
+    bool bCurr = k_atomic_U8Load(&s->base.atom_bPaused);
     if (bCurr == bPause) return;
 
-    k_atomic_U8Store(&s->atom_bPaused, bPause);
+    k_atomic_U8Store(&s->base.atom_bPaused, bPause);
 
     k_MutexLock(&s->mtxLoop);
 
@@ -163,11 +163,11 @@ static void
 platform_sndio_MixerChangeSampleRate(platform_sndio_Mixer* s, uint64_t sampleRate, bool bSave)
 {
     platform_sndio_MixerPause(s, true);
-    platform_sndio_MixerSetConfig(s, sampleRate, s->nChannels, false);
+    platform_sndio_MixerSetConfig(s, sampleRate, s->base.nChannels, false);
     platform_sndio_MixerPause(s, false);
 
-    if (bSave) s->sampleRate = sampleRate;
-    s->changedSampleRate = sampleRate;
+    if (bSave) s->base.sampleRate = sampleRate;
+    s->base.changedSampleRate = sampleRate;
 }
 
 static void
@@ -177,8 +177,8 @@ platform_sndio_MixerSetConfig(platform_sndio_Mixer* s, uint64_t sampleRate, int 
 
     if (bSaveNewConfig)
     {
-        s->changedSampleRate = s->sampleRate = sampleRate;
-        s->nChannels = nChannels;
+        s->base.changedSampleRate = s->base.sampleRate = sampleRate;
+        s->base.nChannels = nChannels;
     }
 
     sampleRate = K_CLAMP(sampleRate, app_g_config.minSampleRate, app_g_config.maxSampleRate);
@@ -204,10 +204,10 @@ platform_sndio_MixerLoop(void* pArg)
 
     while (k_atomic_U8Load(&s->atom_bRunning))
     {
-        const float vol = s->bMuted ? 0.0f : powf(s->volume / 100.0f, 3.0f);
+        const float vol = s->base.bMuted ? 0.0f : powf(s->base.volume / 100.0f, 3.0f);
 
-        const ssize_t nSamplesRequested = PLATFORM_SNDIO_MIXER_N_BUF_FRAMES * s->nChannels;
-        audio_RingBufferPop(&s->ring, audio_g_aDrainBuffer, nSamplesRequested);
+        const ssize_t nSamplesRequested = PLATFORM_SNDIO_MIXER_N_BUF_FRAMES * s->base.nChannels;
+        audio_RingBufferPop(&s->base.ring, audio_g_aDrainBuffer, nSamplesRequested);
 
         for (ssize_t i = 0; i < nSamplesRequested; ++i)
         {
@@ -221,7 +221,7 @@ platform_sndio_MixerLoop(void* pArg)
 
         {
             k_MutexLock(&s->mtxLoop);
-            while (k_atomic_U8Load(&s->atom_bPaused))
+            while (k_atomic_U8Load(&s->base.atom_bPaused))
             {
                 k_CndVarWait(&s->cndLoop, &s->mtxLoop);
 
