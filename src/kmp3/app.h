@@ -13,6 +13,7 @@ typedef enum
     app_MIXER_PIPEWIRE,
     app_MIXER_COREAUDIO,
     app_MIXER_SNDIO,
+    app_MIXER_OSS,
     app_MIXER_ESIZE
 } app_MIXER;
 
@@ -22,6 +23,7 @@ K_UNUSED static const char* app_s_aMixerStrings[] = {
     "PIPEWIRE",
     "COREAUDIO",
     "SNDIO",
+    "OSS",
 };
 
 typedef enum

@@ -222,6 +222,8 @@ main_startup(int argc, char** argv)
     app_g_eMixer = app_MIXER_SNDIO;
 #elif defined __APPLE__
     app_g_eMixer = app_MIXER_COREAUDIO;
+#elif defined OPT_OSS
+    app_g_eMixer = app_MIXER_OSS;
 #endif
 
     k_CmdLineArg aCmdLineArgs[] = {
@@ -443,6 +445,10 @@ main(int argc, char** argv)
 
 #ifdef OPT_COREAUDIO
     #include "platform/coreaudio/Mixer.c"
+#endif
+
+#ifdef OPT_OSS
+    #include "platform/oss/Mixer.c"
 #endif
 
 #include "klib/Arena.c"

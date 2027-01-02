@@ -1,6 +1,6 @@
 #!/bin/sh
 
-set -eu
+set -u
 
 PROJECT_NAME="kmp3"
 PROJECT_VERSION="2.0"
@@ -27,6 +27,7 @@ ALSA=1
 PIPEWIRE=1
 SNDIO=0
 COREAUDIO=0
+OSS=0
 CHAFA=1
 MPRIS=1
 USER_KEYBINDS=1
@@ -36,6 +37,7 @@ BEAR=0
 STRIP=0
 INSTALL=0
 UNINSTALL=0
+DUMMY_MIXER=0
 
 SSE4_2=0
 AVX2=0
@@ -57,6 +59,7 @@ fi
 if ! [ "${INSTALL_PATH+x}" ]; then INSTALL_PATH="/usr/local/bin"; fi
 if [ "$(uname -s)" = "Darwin" ]; then COREAUDIO=1; fi
 if [ "$(uname -s)" = "OpenBSD" ]; then SNDIO=1; fi
+if [ "$(uname -s)" = "FreeBSD" ]; then OSS=1; fi
 if isInstalled bear; then BEAR=1; fi
 
 for arg in "$@"; do
@@ -71,6 +74,8 @@ for arg in "$@"; do
     elif [ "$arg" = "no-pipewire" ]; then PIPEWIRE=0
     elif [ "$arg" = "sndio" ]; then SNDIO=1
     elif [ "$arg" = "no-sndio" ]; then SNDIO=0
+    elif [ "$arg" = "oss" ]; then OSS=1
+    elif [ "$arg" = "no-oss" ]; then OSS=0
     elif [ "$arg" = "coreaudio" ]; then COREAUDIO=1
     elif [ "$arg" = "no-coreaudio" ]; then COREAUDIO=0
     elif [ "$arg" = "chafa" ]; then CHAFA=1
@@ -89,6 +94,7 @@ for arg in "$@"; do
     elif [ "$arg" = "strip" ]; then STRIP=1
     elif [ "$arg" = "install" ]; then INSTALL=1
     elif [ "$arg" = "uninstall" ]; then UNINSTALL=1
+    elif [ "$arg" = "dummy-mixer" ]; then DUMMY_MIXER=1
     fi
 done
 
@@ -207,6 +213,10 @@ applyPkgConfigFlagsAndDontLink()
 }
 
 GOT_SOUND=0
+if [ "$DUMMY_MIXER" -eq 1 ]; then
+    GOT_SOUND=1
+    echo "adding dummy mixer"
+fi
 
 if [ "$ALSA" -eq 1 ]; then
     if applyPkgConfigFlags alsa 0 ALSA; then
@@ -227,6 +237,12 @@ if [ "$SNDIO" -eq 1 ]; then
         GOT_SOUND=1
         echo "adding sndio sound backend"
     fi
+fi
+
+if [ "$OSS" -eq 1 ]; then
+    GOT_SOUND=1
+    OPTS="${OPTS} -DOPT_OSS"
+    echo "adding oss sound backend"
 fi
 
 if [ "$COREAUDIO" -eq 1 ]; then

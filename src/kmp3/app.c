@@ -16,6 +16,10 @@
     #include "platform/coreaudio/Mixer.h"
 #endif
 
+#ifdef OPT_OSS
+    #include "platform/oss/Mixer.h"
+#endif
+
 bool app_g_bForceLoggerColors;
 
 app_MIXER app_g_eMixer;
@@ -39,8 +43,7 @@ app_allocMixer(k_IAllocator* pAlloc)
 
     switch (app_g_eMixer)
     {
-        default: break;
-
+        default:
         case app_MIXER_DUMMY:
         {
             audio_DummyMixer* pDummy = k_IAllocatorZalloc(pAlloc, sizeof(audio_DummyMixer));
@@ -85,6 +88,16 @@ app_allocMixer(k_IAllocator* pAlloc)
             platform_sndio_Mixer* pSnd = k_IAllocatorZalloc(pAlloc, sizeof(*pSnd));
             *pSnd = platform_sndio_MixerCreate();
             pMixer = &pSnd->base;
+#endif
+        }
+        break;
+
+        case app_MIXER_OSS:
+        {
+#ifdef OPT_OSS
+            platform_oss_Mixer* pOSS = k_IAllocatorZalloc(pAlloc, sizeof(*pOSS));
+            *pOSS = platform_oss_MixerCreate();
+            pMixer = &pOSS->base;
 #endif
         }
         break;
