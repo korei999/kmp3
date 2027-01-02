@@ -26,7 +26,7 @@
 ### Dependencies
 C compiler: `clang >= 16.0` or `gcc >= 12`.\
 Main packages: `libavformat libavcodec libavutil libswresample`.\
-Audio backends: `alsa` or `libpipewire-0.3 #(linux)`, `sndio #(OpenBSD)`, `coreaudio #(Mac)`.\
+Audio backends: `alsa` or `libpipewire-0.3 #(linux)`, `sndio #(OpenBSD)`, `coreaudio #(Mac)`, `oss #(FreeBSD/DragonFly BSD)`.\
 For mpris support: `libsystemd` or `basu`.\
 For image support: `chafa glib-2.0 libswscale`.
 
